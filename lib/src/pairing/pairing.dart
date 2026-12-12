@@ -38,13 +38,44 @@ class PairedDevice {
 
 /// A desktop this device is paired with and the token that proves it.
 class Pairing {
-  const Pairing({required this.desktop, required this.token, required this.device});
+  const Pairing({
+    required this.desktop,
+    required this.token,
+    required this.device,
+    this.addresses = const [],
+    this.identityProven = false,
+  });
 
+  /// The address in use: the one the user paired with, then the last one that answered.
   final DesktopAddress desktop;
   final String token;
   final PairedDevice device;
 
+  /// Every address the desktop said it can be reached at, best first.
+  final List<DesktopAddress> addresses;
+
+  /// Whether the desktop proved its identity at least once. From then on an
+  /// address that cannot prove it is never trusted.
+  final bool identityProven;
+
   bool get canEdit => device.access == DeviceAccess.full;
+
+  /// Known addresses other than the one in use.
+  List<DesktopAddress> get otherAddresses => [
+    for (final address in addresses)
+      if (address != desktop) address,
+  ];
+
+  /// Every address worth trying, the one in use first.
+  List<DesktopAddress> get candidates => [desktop, ...otherAddresses];
+
+  Pairing copyWith({DesktopAddress? desktop, List<DesktopAddress>? addresses, bool? identityProven}) => Pairing(
+    desktop: desktop ?? this.desktop,
+    token: token,
+    device: device,
+    addresses: addresses ?? this.addresses,
+    identityProven: identityProven ?? this.identityProven,
+  );
 
   static Pairing? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -53,13 +84,25 @@ class Pairing {
     final device = PairedDevice.fromJson(json['device']);
     if (origin is! String || token is! String || token.isEmpty || device == null) return null;
     try {
-      return Pairing(desktop: DesktopAddress.parse(origin), token: token, device: device);
+      return Pairing(
+        desktop: DesktopAddress.parse(origin),
+        token: token,
+        device: device,
+        addresses: DesktopAddress.parseList(json['addresses']),
+        identityProven: json['proven'] == true,
+      );
     } on PairingLinkException {
       return null;
     }
   }
 
-  Map<String, Object?> toJson() => {'origin': desktop.display, 'token': token, 'device': device.toJson()};
+  Map<String, Object?> toJson() => {
+    'origin': desktop.display,
+    'token': token,
+    'device': device.toJson(),
+    'addresses': [for (final address in addresses) address.display],
+    'proven': identityProven,
+  };
 }
 
 abstract interface class PairingStore {

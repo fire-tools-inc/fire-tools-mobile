@@ -31,8 +31,17 @@ The camera is used only for this scan. If you refuse the permission, type the ad
 A Tailscale address needs the Tailscale app installed and connected on the phone, signed in to the same
 tailnet as the computer. Paired that way, the app works at home and away.
 
-The app remembers one address. A phone paired with the Wi-Fi address reaches the desktop only on that
-network; to also use it away from home, unpair and pair again with the Tailscale address.
+### One pairing, every address
+
+You pair once. The desktop tells the app every address it can be reached at, and the app picks the one that
+answers: Wi-Fi at home, Tailscale away, and back, without asking. **Settings** shows the address in use and
+the other ones it knows.
+
+Before the app uses an address it checks that the computer behind it is your desktop. On another network
+the same Wi-Fi address can belong to someone else's computer; the app does not talk to it.
+
+For this to work away from home the desktop's connection must be **Tailscale** or **Both**, and Tailscale
+must be connected on the phone. With a desktop that only offers Wi-Fi, the app works on that network only.
 
 ## Sync
 
@@ -79,7 +88,7 @@ hidden) and your category names. Change them on the desktop.
 
 | What you see | What to check |
 | --- | --- |
-| "The desktop could not be reached" | Is Fire Tools running, with Mobile devices on? Same Wi-Fi or tailnet? Is Tailscale connected on the phone? |
+| "The desktop could not be reached" | Is Fire Tools running, with Mobile devices on? Same Wi-Fi or tailnet? Is Tailscale connected on the phone? The app tries every address it knows; away from home only the Tailscale one can answer. |
 | "The desktop could not be reached through Tailscale" | Is Tailscale connected on the phone and on the computer, in the same tailnet? On the computer, is the connection set to Tailscale or Both? |
 | "This pairing code is not valid or has expired" | Create a new code. Codes expire after ten minutes and work once. |
 | "Plain HTTP only works with a private network address" | Use the Tailscale `https://` address, or the computer's private IP. |

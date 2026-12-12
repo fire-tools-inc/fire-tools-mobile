@@ -73,6 +73,19 @@ class SettingsPage extends ConsumerWidget {
             ConnectionKind.localNetwork => l10n.connectionPlain,
           }),
         ),
+        if (pairing.otherAddresses.isNotEmpty)
+          ListTile(
+            key: const Key('settings-other-addresses'),
+            leading: const Icon(Icons.alt_route),
+            title: Text(l10n.settingsOtherAddresses),
+            subtitle: Text(
+              [
+                for (final address in pairing.otherAddresses) address.display,
+                l10n.settingsOtherAddressesNote,
+              ].join('\n'),
+            ),
+            isThreeLine: true,
+          ),
         ListTile(
           leading: const Icon(Icons.sync),
           title: Text(l10n.settingsLastSync),

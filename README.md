@@ -100,8 +100,12 @@ Not there yet: editing anything other than expenses, charts, the FIRE calculator
 | `http://<tailnet IP>:47821` (Tailscale, no Serve) | Yes, by Tailscale | Same reach, no Serve setup. The desktop offers it with **Connection: Both**. |
 | `http://<private IP>:47821` (Wi-Fi) | No | Only on a network you trust. The app warns before pairing. |
 
-The desktop can offer Wi-Fi and Tailscale at the same time and shows a QR code for each address. Pair with
-the Tailscale one to use the app both at home and away; Tailscale must be connected on the phone.
+The desktop can offer Wi-Fi and Tailscale at the same time (**Connection: Both**). Pair once, with any of
+its addresses: the app learns the others and switches by itself, Wi-Fi at home and Tailscale away. Tailscale
+must be connected on the phone for the Tailscale address to work.
+
+Private addresses are reused on other networks, so before the app sends its token to an address it asks the
+computer there to prove it is the paired desktop. A computer that cannot is never used.
 
 The app refuses plain HTTP to anything that is not a private or tailnet address, and it trusts only the
 system certificate authorities for HTTPS.

@@ -84,7 +84,14 @@ class AppController extends Notifier<AppState> {
 
   Future<void> _attach(Pairing pairing) async {
     _detach();
-    final api = _deps.apiFactory(pairing);
+    late final DesktopApi api;
+    api = _deps.apiFactory(
+      pairing,
+      onPairingChanged: (next) {
+        if (identical(_api, api)) _pairingChanged(next);
+      },
+    );
+    _api = api;
     final engine = SyncEngine(
       api: api,
       store: _deps.localStore,
@@ -96,7 +103,6 @@ class AppController extends Notifier<AppState> {
         }
       },
     );
-    _api = api;
     _engine = engine;
     await engine.start();
     if (!ref.mounted) return;
@@ -105,6 +111,16 @@ class AppController extends Notifier<AppState> {
       if (_foreground) unawaited(engine.sync());
     });
     unawaited(engine.sync());
+  }
+
+  /// The desktop is reached at another address, or listed its addresses again.
+  void _pairingChanged(Pairing next) {
+    unawaited(
+      _deps.pairingStore.save(next).catchError((Object error) {
+        log.error('pairing', 'The addresses of the desktop could not be saved.', error);
+      }),
+    );
+    if (ref.mounted && state.pairing != null) state = AppState(stage: state.stage, pairing: next, sync: state.sync);
   }
 
   void _detach() {

@@ -15,6 +15,9 @@ class AppHarness {
   final pairingStore = MemoryPairingStore();
   final localStore = MemoryLocalStore();
 
+  /// Reports what the API client would: the desktop is reached at another address, or listed its addresses.
+  void Function(Pairing pairing)? pairingChanged;
+
   Future<void> pairAs(DeviceAccess access) => pairingStore.save(desktop.issuePairing(access: access));
 
   Future<void> pump(WidgetTester tester, {QrScanner? scanner, Locale? locale}) async {
@@ -34,7 +37,10 @@ class AppHarness {
               pairingStore: pairingStore,
               localStore: localStore,
               pairingApi: FakePairingApi(desktop),
-              apiFactory: (pairing) => FakeDesktopApi(desktop, pairing),
+              apiFactory: (pairing, {onPairingChanged}) {
+                pairingChanged = onPairingChanged;
+                return FakeDesktopApi(desktop, pairing);
+              },
               now: () => fixedNow,
             ),
           ),

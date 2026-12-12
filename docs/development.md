@@ -74,6 +74,7 @@ FIRE_TOOLS_CONTRACT_ORIGIN=<origin> FIRE_TOOLS_CONTRACT_CONTROL=<control> flutte
 
 The listener binds loopback. To check another path, such as this computer's Wi-Fi or tailnet address, start
 the script with `FIRE_TOOLS_CONTRACT_HOST=0.0.0.0` and put that address in `FIRE_TOOLS_CONTRACT_ORIGIN`.
+`FIRE_TOOLS_CONTRACT_ADDRESSES` (comma separated origins) adds to the addresses the desktop tells devices.
 
 Stop the script with Ctrl+C; it deletes its database. Run this when the client, the changesets or the
 desktop's device API change. It is not part of CI yet because it needs the other repository.

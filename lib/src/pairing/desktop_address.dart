@@ -59,6 +59,23 @@ class DesktopAddress {
   /// addresses only, the same ranges the desktop accepts connections from.
   static DesktopAddress parse(String raw) => PairingLink.parse(raw).desktop;
 
+  /// The addresses in a list the desktop sent, without the ones [parse] refuses.
+  static List<DesktopAddress> parseList(Object? value, {int limit = 8}) {
+    final addresses = <DesktopAddress>[];
+    if (value is! List) return addresses;
+    for (final entry in value) {
+      if (entry is! String) continue;
+      try {
+        final address = DesktopAddress.parse(entry);
+        if (!addresses.contains(address)) addresses.add(address);
+      } on PairingLinkException {
+        continue;
+      }
+      if (addresses.length == limit) break;
+    }
+    return addresses;
+  }
+
   @override
   bool operator ==(Object other) => other is DesktopAddress && other.origin == origin;
 

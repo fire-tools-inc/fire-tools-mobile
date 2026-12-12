@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 
+import '../log.dart';
 import '../pairing/desktop_address.dart';
 import '../pairing/pairing.dart';
 import '../sync/sync_domain.dart';
+import 'desktop_route.dart';
 
 /// A failed call to the desktop. [code] is the desktop's error code, or one of
 /// `network`, `timeout`, `invalid_response` for failures on this side.
@@ -81,15 +86,20 @@ abstract interface class DesktopApi {
   void close();
 }
 
-typedef DesktopApiFactory = DesktopApi Function(Pairing pairing);
+/// [onPairingChanged] reports a new address in use or a new list of addresses, to be saved.
+typedef DesktopApiFactory = DesktopApi Function(Pairing pairing, {void Function(Pairing pairing)? onPairingChanged});
 
-Dio _client(DesktopAddress desktop, {String? token, HttpClientAdapter? adapter}) {
+Dio _client({
+  String? token,
+  HttpClientAdapter? adapter,
+  Duration connectTimeout = const Duration(seconds: 8),
+  Duration receiveTimeout = const Duration(seconds: 30),
+}) {
   final dio = Dio(
     BaseOptions(
-      baseUrl: desktop.apiBase.toString(),
-      connectTimeout: const Duration(seconds: 8),
+      connectTimeout: connectTimeout,
       sendTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 30),
+      receiveTimeout: receiveTimeout,
       responseType: ResponseType.json,
       followRedirects: false,
       headers: {'Accept': 'application/json', if (token != null) 'Authorization': 'Bearer $token'},
@@ -141,34 +151,139 @@ class DioPairingApi implements PairingApi {
 
   @override
   Future<Pairing> claim(DesktopAddress desktop, String code, String deviceName) async {
-    final dio = _client(desktop, adapter: adapter);
+    final dio = _client(adapter: adapter);
     try {
       final response = await _guard(
-        () => dio.post<Object?>('/device-pairings/claim', data: {'code': code, 'deviceName': deviceName}),
+        () => dio.post<Object?>(
+          '${desktop.apiBase}/device-pairings/claim',
+          data: {'code': code, 'deviceName': deviceName},
+        ),
       );
       final body = response.data;
       final token = body is Map ? body['token'] : null;
       final device = PairedDevice.fromJson(body is Map ? body['device'] : null);
       if (token is! String || token.isEmpty || device == null) throw _invalidResponse;
-      return Pairing(desktop: desktop, token: token, device: device);
+      return Pairing(
+        desktop: desktop,
+        token: token,
+        device: device,
+        addresses: DesktopAddress.parseList(body is Map ? body['addresses'] : null),
+      );
     } finally {
       dio.close();
     }
   }
 }
 
-class DioDesktopApi implements DesktopApi {
-  DioDesktopApi(Pairing pairing, {HttpClientAdapter? adapter})
-    : _dio = _client(pairing.desktop, token: pairing.token, adapter: adapter);
+/// Asks an address to prove it is the paired desktop. Never sends the token.
+class HttpIdentityProber {
+  HttpIdentityProber({required this.token, required this.deviceId, HttpClientAdapter? adapter, Random? random})
+    : _random = random ?? Random.secure(),
+      _dio = _client(
+        adapter: adapter,
+        connectTimeout: const Duration(seconds: 4),
+        receiveTimeout: const Duration(seconds: 4),
+      );
 
+  final String token;
+  final String deviceId;
+  final Random _random;
   final Dio _dio;
 
+  Future<ProbeResult> probe(DesktopAddress address) async {
+    final nonce = base64Url.encode([for (var i = 0; i < 24; i += 1) _random.nextInt(256)]);
+    try {
+      final response = await _dio.post<Object?>(
+        '${address.apiBase}/device-proofs',
+        data: {'deviceId': deviceId, 'nonce': nonce},
+      );
+      final body = response.data;
+      final proof = body is Map ? body['proof'] : null;
+      if (proof == desktopProof(token: token, deviceId: deviceId, nonce: nonce)) return ProbeResult.proven;
+      log.warning('route', 'A computer that is not the paired desktop answered at a known address; it was not used.');
+      return ProbeResult.failed;
+    } on DioException catch (error) {
+      final failure = _toApiException(error);
+      if (failure.code == 'device_unknown') return ProbeResult.deviceUnknown;
+      // Before identity proofs the path fell through to the token check or to "not found".
+      if (failure.status == 401 || failure.status == 404 || failure.status == 405) return ProbeResult.unsupported;
+      return ProbeResult.failed;
+    }
+  }
+
+  void close() => _dio.close();
+}
+
+class DioDesktopApi implements DesktopApi {
+  DioDesktopApi(
+    Pairing pairing, {
+    HttpClientAdapter? adapter,
+    void Function(Pairing pairing)? onPairingChanged,
+    this._now = DateTime.now,
+  }) : _dio = _client(token: pairing.token, adapter: adapter),
+       _prober = HttpIdentityProber(token: pairing.token, deviceId: pairing.device.id, adapter: adapter) {
+    _route = DesktopRoute(pairing, probe: _prober.probe, onPairingChanged: onPairingChanged);
+  }
+
+  /// How often the desktop is asked whether its addresses changed.
+  static const addressRefresh = Duration(minutes: 10);
+
+  final Dio _dio;
+  final HttpIdentityProber _prober;
+  final DateTime Function() _now;
+  late final DesktopRoute _route;
+  DateTime? _addressesReadAt;
+
+  /// An address that proved it is the desktop; the token goes nowhere else.
+  Future<DesktopAddress> _address() async {
+    final verified = _route.verified;
+    final address = verified ?? await _route.resolve();
+    final readAt = _addressesReadAt;
+    if (verified == null || readAt == null || _now().difference(readAt) >= addressRefresh) {
+      await _learnAddresses(address);
+    }
+    return address;
+  }
+
+  Future<void> _learnAddresses(DesktopAddress address) async {
+    _addressesReadAt = _now();
+    try {
+      final response = await _dio.get<Object?>('${address.apiBase}/device');
+      final body = response.data;
+      _route.learn(DesktopAddress.parseList(body is Map ? body['addresses'] : null));
+    } on DioException catch (error) {
+      log.warning('route', 'The addresses of the desktop could not be read: ${_toApiException(error)}');
+    }
+  }
+
+  /// Sends a request to the desktop, moving to another of its addresses when
+  /// the current one cannot be connected to.
+  Future<Response<Object?>> _send(String method, String path, {Object? data}) => _guard(() async {
+    final address = await _address();
+    try {
+      return await _request(address, method, path, data);
+    } on DioException catch (error) {
+      final neverLeft =
+          error.type == DioExceptionType.connectionError || error.type == DioExceptionType.connectionTimeout;
+      if (!neverLeft) rethrow;
+      _route.invalidate(address);
+    }
+    return _request(await _address(), method, path, data);
+  });
+
+  Future<Response<Object?>> _request(DesktopAddress address, String method, String path, Object? data) =>
+      _dio.request<Object?>(
+        '${address.apiBase}$path',
+        data: data,
+        options: Options(method: method),
+      );
+
   @override
-  Future<void> unpair() => _guard(() => _dio.delete<Object?>('/device'));
+  Future<void> unpair() => _send('DELETE', '/device');
 
   @override
   Future<SyncStatus> syncStatus() async {
-    final response = await _guard(() => _dio.get<Object?>('/sync/status'));
+    final response = await _send('GET', '/sync/status');
     final body = response.data;
     if (body is! Map || body['instanceId'] is! String || body['domains'] is! Map) throw _invalidResponse;
     final domains = <SyncDomain, DomainStatus>{};
@@ -182,7 +297,7 @@ class DioDesktopApi implements DesktopApi {
 
   @override
   Future<DomainState> state(SyncDomain domain) async {
-    final response = await _guard(() => _dio.get<Object?>('/state/${domain.wireName}'));
+    final response = await _send('GET', '/state/${domain.wireName}');
     final body = response.data;
     if (body is! Map || body['instanceId'] is! String || body['revision'] is! int) throw _invalidResponse;
     final data = body['data'];
@@ -196,18 +311,21 @@ class DioDesktopApi implements DesktopApi {
 
   @override
   Future<void> patchState(SyncDomain domain, Changeset changeset) =>
-      _guard(() => _dio.patch<Object?>('/state/${domain.wireName}', data: changeset));
+      _send('PATCH', '/state/${domain.wireName}', data: changeset);
 
   @override
   Future<void> replaceState(SyncDomain domain, Changeset changeset) =>
-      _guard(() => _dio.put<Object?>('/state/${domain.wireName}', data: changeset));
+      _send('PUT', '/state/${domain.wireName}', data: changeset);
 
   @override
   Future<void> createBackup() async {
-    final response = await _guard(() => _dio.post<Object?>('/device/backups'));
+    final response = await _send('POST', '/device/backups');
     if (response.statusCode != 201) throw _invalidResponse;
   }
 
   @override
-  void close() => _dio.close();
+  void close() {
+    _dio.close();
+    _prober.close();
+  }
 }

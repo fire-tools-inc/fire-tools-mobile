@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fire_tools_mobile/src/api/desktop_api.dart';
+import 'package:fire_tools_mobile/src/api/desktop_route.dart';
 import 'package:fire_tools_mobile/src/pairing/desktop_address.dart';
 import 'package:fire_tools_mobile/src/pairing/pairing.dart';
 import 'package:fire_tools_mobile/src/sync/sync_domain.dart';
@@ -17,12 +18,35 @@ class _Request {
   final Object? body;
 }
 
-/// Answers Dio requests from a function and records what was sent.
+const _token = 'mock-token';
+const _deviceId = '11111111-2222-4333-8444-555555555555';
+
+/// Plays the desktop behind every address: proves its identity and lists its
+/// addresses by itself, hands every other request to [answer] and records it.
 class _Transport implements HttpClientAdapter {
   _Transport(this.answer);
 
   final ResponseBody Function(_Request request) answer;
+
+  /// Requests the tests are about: everything but identity proofs and address reads.
   final requests = <_Request>[];
+  final proofs = <_Request>[];
+  final addressReads = <_Request>[];
+
+  /// What `GET /device` lists, or null for a desktop from before address lists.
+  List<Object?>? addresses = const [];
+
+  /// `host:port` of addresses nothing answers at.
+  final down = <String>{};
+
+  /// `host:port` of addresses where another computer answers.
+  final impostors = <String>{};
+
+  /// A desktop from before identity proofs.
+  bool legacy = false;
+
+  /// The desktop removed this device.
+  bool removed = false;
 
   @override
   Future<ResponseBody> fetch(
@@ -37,6 +61,28 @@ class _Transport implements HttpClientAdapter {
       options.headers,
       bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes)),
     );
+    if (down.contains(request.uri.authority)) {
+      throw DioException.connectionError(requestOptions: options, reason: 'mock: nothing answers');
+    }
+    if (request.uri.path == '/api/v1/device-proofs') {
+      proofs.add(request);
+      if (legacy) return _error(401, 'unauthorized');
+      if (removed) return _error(404, 'device_unknown');
+      final body = request.body as Map;
+      final proof = desktopProof(
+        token: impostors.contains(request.uri.authority) ? 'another-token' : _token,
+        deviceId: body['deviceId'] as String,
+        nonce: body['nonce'] as String,
+      );
+      return _json(200, {'proof': proof});
+    }
+    if (request.method == 'GET' && request.uri.path == '/api/v1/device') {
+      addressReads.add(request);
+      return _json(200, {
+        'device': {'id': _deviceId, 'name': 'Mock phone', 'access': 'full'},
+        'addresses': ?addresses,
+      });
+    }
     requests.add(request);
     return answer(request);
   }
@@ -59,8 +105,9 @@ ResponseBody _error(int status, String code, [Object? details]) => _json(status,
 
 void main() {
   final desktop = DesktopAddress.parse('http://192.168.1.20:47821');
-  const device = PairedDevice(id: 'device-1', name: 'Mock phone', access: DeviceAccess.full);
-  final pairing = Pairing(desktop: desktop, token: 'mock-token', device: device);
+  final tailnet = DesktopAddress.parse('http://100.101.102.103:47821');
+  const device = PairedDevice(id: _deviceId, name: 'Mock phone', access: DeviceAccess.full);
+  final pairing = Pairing(desktop: desktop, token: _token, device: device);
 
   group('DioPairingApi.claim', () {
     test('posts the code without a token and returns the pairing', () async {
@@ -75,6 +122,27 @@ void main() {
       expect(result.token, 'mock-token');
       expect(result.desktop, desktop);
       expect(result.device.access, DeviceAccess.full);
+    });
+
+    test('keeps the addresses the desktop lists, without the ones the app would refuse', () async {
+      final transport = _Transport(
+        (_) => _json(201, {
+          'token': 'mock-token',
+          'device': device.toJson(),
+          'addresses': [
+            'http://100.101.102.103:47821',
+            'http://203.0.113.10:47821',
+            'ftp://192.168.1.20',
+            42,
+            'http://192.168.1.20:47821',
+            'http://192.168.1.20:47821',
+          ],
+        }),
+      );
+      final result = await DioPairingApi(adapter: transport).claim(desktop, 'ABCD2345', 'Mock phone');
+      expect(result.addresses, [tailnet, desktop]);
+      expect(result.otherAddresses, [tailnet]);
+      expect(result.identityProven, isFalse);
     });
 
     test('reports the desktop error code', () async {
@@ -93,6 +161,159 @@ void main() {
         DioPairingApi(adapter: transport).claim(desktop, 'ABCD2345', 'Mock phone'),
         throwsA(isA<ApiException>().having((e) => e.code, 'code', 'invalid_response')),
       );
+    });
+  });
+
+  group('following the desktop between its addresses', () {
+    final both = pairing.copyWith(addresses: [tailnet, desktop]);
+    const lanHost = '192.168.1.20:47821';
+    const tailnetHost = '100.101.102.103:47821';
+    _Transport statusTransport() => _Transport(
+      (_) => _json(200, {
+        'instanceId': 'instance-a',
+        'domains': {
+          for (final domain in SyncDomain.values) domain.wireName: {'revision': 1, 'initialized': true},
+        },
+      }),
+    );
+    Matcher unreachable() => throwsA(isA<ApiException>().having((e) => e.isUnreachable, 'isUnreachable', isTrue));
+
+    test('computes the same proof as the desktop', () {
+      expect(
+        desktopProof(token: 'mock-token', deviceId: _deviceId, nonce: 'c3ludGhldGljLW5vbmNlLTAwMDE'),
+        'b442e8c05228da7d86f2611f4bc4fa5a9732a844f9bec755d6ef5556f6834ccd',
+      );
+    });
+
+    test('asks an address to prove itself, without the token, before the first request', () async {
+      final transport = statusTransport();
+      final changes = <Pairing>[];
+      final client = DioDesktopApi(pairing, adapter: transport, onPairingChanged: changes.add);
+      await client.syncStatus();
+      await client.syncStatus();
+
+      final proof = transport.proofs.single;
+      expect(proof.method, 'POST');
+      expect(proof.uri.toString(), 'http://192.168.1.20:47821/api/v1/device-proofs');
+      expect((proof.body as Map)['deviceId'], _deviceId);
+      expect((proof.body as Map)['nonce'], matches(RegExp(r'^[A-Za-z0-9_-]{22,128}$')));
+      expect(proof.headers.keys.map((k) => k.toLowerCase()), isNot(contains('authorization')));
+      expect(transport.requests, hasLength(2));
+      expect(changes.single.identityProven, isTrue);
+      expect(changes.single.desktop, desktop);
+
+      await DioDesktopApi(pairing, adapter: transport).syncStatus();
+      expect((transport.proofs.last.body as Map)['nonce'], isNot((proof.body as Map)['nonce']));
+    });
+
+    test('moves to another address when the one in use stops answering, and back', () async {
+      final transport = statusTransport()..addresses = null;
+      final changes = <Pairing>[];
+      final client = DioDesktopApi(both, adapter: transport, onPairingChanged: changes.add);
+
+      await client.syncStatus();
+      expect(transport.requests.last.uri.authority, lanHost);
+
+      transport.down.add(lanHost);
+      await client.patchState(SyncDomain.expenseTracker, {'initialize': true});
+      expect(transport.requests.map((r) => '${r.method} ${r.uri.authority}'), ['GET $lanHost', 'PATCH $tailnetHost']);
+      expect(changes.last.desktop, tailnet);
+      expect(changes.last.addresses, [tailnet, desktop]);
+
+      transport.down
+        ..clear()
+        ..add(tailnetHost);
+      await client.syncStatus();
+      expect(transport.requests.last.uri.authority, lanHost);
+      expect(changes.last.desktop, desktop);
+    });
+
+    test('starts on whichever address answers', () async {
+      final transport = statusTransport()..down.add(lanHost);
+      await DioDesktopApi(both, adapter: transport).syncStatus();
+      expect(transport.requests.single.uri.authority, tailnetHost);
+    });
+
+    test('is offline when no address answers, and recovers', () async {
+      final transport = statusTransport()..down.addAll([lanHost, tailnetHost]);
+      final client = DioDesktopApi(both, adapter: transport);
+      await expectLater(client.syncStatus(), unreachable());
+      transport.down.clear();
+      await client.syncStatus();
+      expect(transport.requests, hasLength(1));
+    });
+
+    test('never sends the token to a computer that cannot prove it is the desktop', () async {
+      final transport = statusTransport()..impostors.add(lanHost);
+      await expectLater(DioDesktopApi(pairing, adapter: transport).syncStatus(), unreachable());
+      expect(transport.requests, isEmpty);
+      expect(transport.addressReads, isEmpty);
+
+      transport.down.add(tailnetHost);
+      await expectLater(DioDesktopApi(both, adapter: transport).syncStatus(), unreachable());
+      expect(transport.requests, isEmpty);
+
+      transport.down.clear();
+      await DioDesktopApi(both, adapter: transport).syncStatus();
+      expect(transport.requests.single.uri.authority, tailnetHost);
+    });
+
+    test('reports a device the desktop removed', () async {
+      final transport = statusTransport()..removed = true;
+      await expectLater(
+        DioDesktopApi(both, adapter: transport).syncStatus(),
+        throwsA(isA<ApiException>().having((e) => e.isUnauthorized, 'isUnauthorized', isTrue)),
+      );
+      expect(transport.requests, isEmpty);
+    });
+
+    test('works with a desktop that cannot prove itself yet, but only at the paired address', () async {
+      final transport = statusTransport()
+        ..legacy = true
+        ..addresses = null;
+      final changes = <Pairing>[];
+      await DioDesktopApi(both, adapter: transport, onPairingChanged: changes.add).syncStatus();
+      expect(transport.requests.single.uri.authority, lanHost);
+      expect(changes, isEmpty);
+
+      transport.down.add(lanHost);
+      await expectLater(DioDesktopApi(both, adapter: transport).syncStatus(), unreachable());
+      expect(transport.requests, hasLength(1));
+
+      transport.down.clear();
+      await expectLater(
+        DioDesktopApi(both.copyWith(identityProven: true), adapter: transport).syncStatus(),
+        unreachable(),
+      );
+      expect(transport.requests, hasLength(1));
+    });
+
+    test('learns the addresses the desktop lists and asks again every ten minutes', () async {
+      var now = DateTime(2026, 12, 12, 10);
+      final transport = statusTransport()..addresses = ['http://100.101.102.103:47821', 'http://192.168.1.20:47821'];
+      final changes = <Pairing>[];
+      final client = DioDesktopApi(pairing, adapter: transport, onPairingChanged: changes.add, now: () => now);
+
+      await client.syncStatus();
+      expect(transport.addressReads.single.headers['Authorization'], 'Bearer mock-token');
+      expect(changes.last.addresses, [tailnet, desktop]);
+      expect(changes.last.desktop, desktop);
+
+      transport.addresses = ['http://192.168.1.20:47821', 'http://203.0.113.10:47821'];
+      now = now.add(const Duration(minutes: 9, seconds: 59));
+      await client.syncStatus();
+      expect(transport.addressReads, hasLength(1));
+      now = now.add(const Duration(seconds: 1));
+      await client.syncStatus();
+      expect(transport.addressReads, hasLength(2));
+      expect(changes.last.addresses, [desktop]);
+
+      // An empty list means the desktop cannot tell; what is known is kept.
+      transport.addresses = [];
+      now = now.add(const Duration(minutes: 10));
+      final before = changes.length;
+      await client.syncStatus();
+      expect(changes, hasLength(before));
     });
   });
 

@@ -27,13 +27,41 @@ The desktop serves a device API on its private-network listener, described by th
 
 | Call | Purpose |
 | --- | --- |
-| `POST /api/v1/device-pairings/claim` | Trade a one-time code for a device token. |
+| `POST /api/v1/device-pairings/claim` | Trade a one-time code for a device token and the desktop's addresses. |
+| `POST /api/v1/device-proofs` | Ask an address to prove it is the paired desktop. No token. |
+| `GET /api/v1/device` | The desktop's current addresses. |
 | `GET /api/v1/sync/status` | Database id and one revision per domain. |
 | `GET /api/v1/state/{domain}` | The whole document of a domain. |
 | `PATCH /api/v1/state/{domain}` | Merge a changeset (add or delete an expense). |
 | `PUT /api/v1/state/{domain}` | Replace a domain ("this device first"). |
 | `POST /api/v1/device/backups` | Ask the desktop to back up its database. |
 | `DELETE /api/v1/device` | Remove this device's pairing. |
+
+### Following the desktop between networks
+
+A desktop set to **Connection: Both** has a Tailscale address and addresses on the local network. The
+pairing keeps all of them (`Pairing.addresses`) next to the one in use (`Pairing.desktop`).
+`DesktopRoute` in `lib/src/api/desktop_route.dart` picks the address:
+
+1. No address is used before it proved, in this run of the app, that the paired desktop is behind it. The
+   app sends its device id and a random nonce to `POST /device-proofs`, without the token, and compares the
+   answer with `HMAC-SHA256(key: SHA-256(token), "fire-tools-desktop-proof-v1\n<deviceId>\n<nonce>")`. Only
+   the desktop, which stores the SHA-256 of the token, can compute it. This matters because private
+   addresses are reused: `192.168.1.20` is another computer on another network, and `100.64.0.0/10` is also
+   what mobile carriers use when Tailscale is off.
+2. Every known address is asked at the same time and the first one that proves itself is used.
+3. When a request cannot connect, the address is dropped, the addresses are asked again and the request is
+   sent once more on the new one. A request that was sent and got no answer is not repeated.
+4. After a new address is chosen, and every ten minutes, `GET /device` refreshes the list.
+5. `404 device_unknown` from a desktop means it removed this device: the app shows the same screen as for a
+   refused token.
+
+A desktop from before identity proofs answers `401` to the question. The app then keeps using the address
+the user paired with, and only that one, until the desktop has proved itself once; after that an address
+that cannot prove it is never used.
+
+The proof tells the right desktop from another host. It does not make plain HTTP on Wi-Fi private: someone
+on the same network can still read the traffic. Only HTTPS and tailnet addresses are encrypted.
 
 The client is written by hand in `lib/src/api/desktop_api.dart`. Generating it from the OpenAPI document is
 a possible next step once the device API is released.

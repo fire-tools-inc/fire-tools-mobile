@@ -66,6 +66,33 @@ void main() {
     );
   }, skip: skip);
 
+  test('the desktop proves who it is, lists its addresses, and the app follows it from a dead address', () async {
+    final pairing = await pair(DeviceAccess.read);
+    expect(pairing.addresses, isNotEmpty);
+
+    // Nothing listens there, as after leaving the network the device was paired on.
+    final dead = DesktopAddress.parse('http://127.0.0.1:9');
+    final changes = <Pairing>[];
+    final api = DioDesktopApi(
+      pairing.copyWith(desktop: dead, addresses: [dead, desktop]),
+      onPairingChanged: changes.add,
+    );
+    await api.syncStatus();
+    expect(changes.last.desktop, isNot(dead));
+    expect(changes.last.identityProven, isTrue);
+    expect(changes.last.addresses, pairing.addresses);
+
+    // A desktop that removed the device says so before any token is sent.
+    await api.unpair();
+    api.close();
+    final removed = DioDesktopApi(pairing.copyWith(identityProven: true));
+    await expectLater(
+      removed.syncStatus(),
+      throwsA(isA<ApiException>().having((e) => e.isUnauthorized, 'isUnauthorized', isTrue)),
+    );
+    removed.close();
+  }, skip: skip);
+
   test('the desktop accepts every document shape the app can send and keeps what was sent', () async {
     final pairing = await pair(DeviceAccess.full);
     final api = DioDesktopApi(pairing);

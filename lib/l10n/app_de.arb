@@ -110,6 +110,8 @@
   "settingsConnection": "Verbindung",
   "connectionEncrypted": "Verschlüsselt (HTTPS)",
   "connectionTailscale": "Tailscale (zwischen deinen Geräten verschlüsselt)",
+  "settingsOtherAddresses": "Weitere Adressen dieses Desktops",
+  "settingsOtherAddressesNote": "Die App wechselt selbst zwischen ihnen, nachdem sie geprüft hat, dass dein Desktop antwortet.",
   "connectionPlain": "Nicht verschlüsselt (HTTP im lokalen Netz)",
   "settingsLastSync": "Zuletzt synchronisiert",
   "settingsNever": "Nie",

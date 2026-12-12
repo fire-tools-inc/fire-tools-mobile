@@ -110,6 +110,8 @@
   "settingsConnection": "Connessione",
   "connectionEncrypted": "Cifrata (HTTPS)",
   "connectionTailscale": "Tailscale (cifrata tra i tuoi dispositivi)",
+  "settingsOtherAddresses": "Altri indirizzi di questo computer",
+  "settingsOtherAddressesNote": "L'app passa da uno all'altro da sola, dopo aver verificato che a rispondere sia il tuo computer.",
   "connectionPlain": "Non cifrata (HTTP sulla rete locale)",
   "settingsLastSync": "Ultima sincronizzazione",
   "settingsNever": "Mai",

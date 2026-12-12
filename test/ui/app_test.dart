@@ -1,3 +1,4 @@
+import 'package:fire_tools_mobile/src/pairing/desktop_address.dart';
 import 'package:fire_tools_mobile/src/pairing/pairing.dart';
 import 'package:fire_tools_mobile/src/sync/sync_domain.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,26 @@ void main() {
       await _open(tester, 'Settings');
       expect(find.text('Tailscale (encrypted between your devices)'), findsOneWidget);
       expect(find.textContaining('Not encrypted'), findsNothing);
+    });
+
+    testWidgets('Settings follows the desktop to another address and keeps it for the next start', (tester) async {
+      final harness = AppHarness();
+      await harness.pairAs(DeviceAccess.full);
+      await harness.pump(tester);
+      await _open(tester, 'Settings');
+      expect(find.byKey(const Key('settings-other-addresses')), findsNothing);
+
+      final paired = (await harness.pairingStore.load())!;
+      final wifi = DesktopAddress.parse('http://192.168.1.20:47821');
+      harness.pairingChanged!(paired.copyWith(desktop: wifi, addresses: [paired.desktop, wifi], identityProven: true));
+      await tester.pumpAndSettle();
+
+      expect(find.text('http://192.168.1.20:47821'), findsOneWidget);
+      expect(find.text('Not encrypted (HTTP on the local network)'), findsOneWidget);
+      expect(find.textContaining('https://synthetic-desktop.example-tailnet.ts.net\nThe app switches'), findsOneWidget);
+      final saved = (await harness.pairingStore.load())!;
+      expect(saved.desktop, wifi);
+      expect(saved.otherAddresses, [paired.desktop]);
     });
 
     testWidgets('an unreachable Tailscale address says to check Tailscale on both sides', (tester) async {

@@ -6,7 +6,8 @@
 //
 // The device listener binds loopback. Set FIRE_TOOLS_CONTRACT_HOST=0.0.0.0 to
 // bind every interface, as the desktop does for Wi-Fi, and reach it at this
-// computer's private or tailnet address.
+// computer's private or tailnet address. FIRE_TOOLS_CONTRACT_ADDRESSES adds
+// origins (comma separated) to the addresses the desktop tells devices.
 //
 // Prints one JSON line: {"origin": "...", "control": "..."}. `origin` is what a
 // device pairs with. `control` is a loopback helper for the test:
@@ -59,6 +60,11 @@ const listener = await server.openDeviceListener({
   authenticate: registry.authenticate,
   claimPairing: registry.claim,
   revokeDevice: registry.revoke,
+  proveIdentity: registry.prove,
+  addresses: () => [
+    ...(process.env.FIRE_TOOLS_CONTRACT_ADDRESSES || '').split(',').map((entry) => entry.trim()).filter(Boolean),
+    `http://127.0.0.1:${listener.port}`,
+  ],
   createBackup: async () => { backups += 1; return { ok: true }; },
   clientDir: join(root, 'dist-electron/'),
   appVersion: '0.0.0-contract',

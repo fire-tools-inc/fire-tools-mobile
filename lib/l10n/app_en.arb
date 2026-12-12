@@ -152,6 +152,8 @@
   "settingsConnection": "Connection",
   "connectionEncrypted": "Encrypted (HTTPS)",
   "connectionTailscale": "Tailscale (encrypted between your devices)",
+  "settingsOtherAddresses": "Other addresses of this desktop",
+  "settingsOtherAddressesNote": "The app switches between them by itself, after checking that your desktop answers.",
   "connectionPlain": "Not encrypted (HTTP on the local network)",
   "settingsLastSync": "Last synced",
   "settingsNever": "Never",

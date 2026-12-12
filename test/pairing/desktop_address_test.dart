@@ -128,6 +128,32 @@ void main() {
       expect(loaded.canEdit, isFalse);
     });
 
+    test('keeps the other addresses of the desktop and whether it proved itself', () {
+      final tailnet = DesktopAddress.parse('https://synthetic-desktop.example-tailnet.ts.net');
+      final known = pairing.copyWith(addresses: [tailnet, pairing.desktop], identityProven: true);
+      final loaded = Pairing.fromJson(known.toJson())!;
+      expect(loaded.addresses, [tailnet, pairing.desktop]);
+      expect(loaded.otherAddresses, [tailnet]);
+      expect(loaded.candidates, [pairing.desktop, tailnet]);
+      expect(loaded.identityProven, isTrue);
+
+      // A pairing saved before addresses were kept.
+      final old = Pairing.fromJson({
+        'origin': 'http://192.168.1.20:47821',
+        'token': 'mock-token',
+        'device': pairing.device.toJson(),
+      })!;
+      expect(old.addresses, isEmpty);
+      expect(old.candidates, [pairing.desktop]);
+      expect(old.identityProven, isFalse);
+
+      final tampered = Pairing.fromJson({
+        ...known.toJson(),
+        'addresses': ['http://203.0.113.10', 7, 'http://10.0.0.7:47821'],
+      })!;
+      expect(tampered.addresses, [DesktopAddress.parse('http://10.0.0.7:47821')]);
+    });
+
     test('rejects saved values that are incomplete or point at a refused address', () {
       expect(Pairing.fromJson(null), isNull);
       expect(Pairing.fromJson({...pairing.toJson(), 'token': ''}), isNull);
