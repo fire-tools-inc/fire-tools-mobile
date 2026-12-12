@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The desktop's Wi-Fi mode serves plain HTTP on a private address the user
+  types or scans, and this file cannot name address ranges. Cleartext is
+  therefore allowed here and restricted in code: DesktopAddress.parse accepts
+  http only for private, link-local, loopback and Tailscale addresses. User
+  certificates are not trusted, so HTTPS needs a publicly trusted certificate
+  such as the one Tailscale Serve provides.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system"/>
+        </trust-anchors>
+    </base-config>
+</network-security-config>
