@@ -1,0 +1,190 @@
+{
+  "@@locale": "en",
+  "appTitle": "Fire Tools",
+  "pairTitle": "Pair with your desktop",
+  "pairIntro": "Open Fire Tools on your computer, go to Settings > Mobile devices and create a pairing code. Then scan the QR code, or type the address and the code here.",
+  "pairScan": "Scan QR code",
+  "pairAddressLabel": "Desktop address",
+  "pairAddressHint": "192.168.1.20:47821 or name.tailnet.ts.net",
+  "pairCodeLabel": "Pairing code",
+  "pairDeviceNameLabel": "Device name",
+  "pairDeviceNameDefault": "Android phone",
+  "pairSubmit": "Pair",
+  "pairWorking": "Pairing…",
+  "pairUnencryptedWarning": "This address uses plain HTTP: data is not encrypted on the Wi-Fi network. Use it only on a network you trust, or use the Tailscale address for an encrypted connection.",
+  "pairStorageNote": "This device keeps a copy of your data so you can read it while the desktop is off. Unpairing erases the copy.",
+  "errorAddressEmpty": "Enter the address shown on the desktop.",
+  "errorAddressInvalid": "This is not a valid address.",
+  "errorAddressScheme": "Only http and https addresses work.",
+  "errorAddressNotPrivate": "Plain HTTP only works with a private network address. Use the https address shown on the desktop.",
+  "errorCodeEmpty": "Enter the pairing code.",
+  "errorPairingInvalid": "This pairing code is not valid or has expired. Create a new one on the desktop.",
+  "errorPairingLocked": "Too many wrong codes. Create a new pairing code on the desktop.",
+  "errorDeviceLimit": "Too many devices are paired. Remove one on the desktop, then pair again.",
+  "errorRateLimited": "Too many attempts. Wait a minute and try again.",
+  "errorNetworkNotAllowed": "The desktop only accepts devices on the same private network or tailnet.",
+  "errorUnreachable": "The desktop could not be reached. Check that Fire Tools is open, that Mobile devices is on, and that this device is on the same network.",
+  "errorUnexpected": "Something went wrong ({code}).",
+  "@errorUnexpected": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "scanTitle": "Scan the QR code",
+  "scanHint": "Point the camera at the QR code in Settings > Mobile devices on the desktop.",
+  "scanNotFireTools": "This QR code is not a Fire Tools pairing code.",
+  "scanCameraError": "The camera is not available. Type the address and the code instead.",
+  "navOverview": "Overview",
+  "navCashflow": "Cashflow",
+  "navNetWorth": "Net worth",
+  "navAllocation": "Allocation",
+  "navSettings": "Settings",
+  "statusOffline": "Desktop not reachable. Showing the saved copy.",
+  "statusPending": "{count, plural, =1{1 change waiting to be sent} other{{count} changes waiting to be sent}}",
+  "@statusPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusViewOnly": "View only",
+  "statusSyncFailed": "Syncing failed: {message}",
+  "@statusSyncFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "statusChangeRefused": "The desktop refused a change: {message}",
+  "@statusChangeRefused": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "dismiss": "Dismiss",
+  "retry": "Try again",
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "hiddenAmount": "Hidden",
+  "overviewAsOf": "As of {month}",
+  "@overviewAsOf": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "overviewSpent": "Spent this month",
+  "overviewIncome": "Income this month",
+  "overviewPortfolio": "Portfolio",
+  "overviewEmpty": "Nothing to show yet. Add your data in Fire Tools on the desktop.",
+  "overviewWaiting": "Loading your data from the desktop…",
+  "cashflowExpenses": "Expenses",
+  "cashflowIncome": "Income",
+  "cashflowBalance": "Balance",
+  "cashflowEmpty": "No entries this month.",
+  "cashflowUnconverted": "{count, plural, =1{1 entry in another currency is not in the totals.} other{{count} entries in another currency are not in the totals.}}",
+  "@cashflowUnconverted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cashflowAdd": "Add expense",
+  "cashflowWaiting": "Waiting to be sent",
+  "previousMonth": "Previous month",
+  "nextMonth": "Next month",
+  "expenseAmount": "Amount",
+  "expenseDescription": "Description",
+  "expenseCategory": "Category",
+  "expenseDate": "Date",
+  "expenseNeed": "Need",
+  "expenseWant": "Want",
+  "expenseSave": "Save",
+  "expenseAmountInvalid": "Enter an amount greater than zero.",
+  "expenseDeleteTitle": "Delete this expense?",
+  "expenseDeleteBody": "It is deleted on the desktop too.",
+  "netWorthAssets": "Assets",
+  "netWorthCash": "Cash",
+  "netWorthPensions": "Pensions",
+  "netWorthPensionsExcluded": "Pensions (not counted)",
+  "netWorthDebts": "Debts",
+  "netWorthTaxes": "Unpaid taxes",
+  "netWorthEmpty": "No net worth data for this month.",
+  "allocationTotal": "Total",
+  "allocationHoldings": "Holdings",
+  "allocationEmpty": "No holdings yet.",
+  "assetClassStocks": "Stocks",
+  "assetClassBonds": "Bonds",
+  "assetClassCash": "Cash",
+  "assetClassCrypto": "Crypto",
+  "assetClassRealEstate": "Real Estate",
+  "assetClassCommodities": "Commodities",
+  "assetClassVehicle": "Vehicle",
+  "assetClassCollectible": "Collectible",
+  "assetClassArt": "Art",
+  "assetClassOther": "Other",
+  "incomeSalary": "Salary",
+  "incomeFreelance": "Freelance",
+  "incomeBusiness": "Business",
+  "incomeInvestments": "Investments",
+  "incomeRental": "Rental",
+  "incomePension": "Pension",
+  "incomeSocialSecurity": "Social security",
+  "incomeBonus": "Bonus",
+  "incomeGift": "Gift",
+  "incomeOther": "Other",
+  "settingsDevice": "This device",
+  "settingsAccess": "Access",
+  "accessFull": "View and edit",
+  "accessRead": "View only",
+  "settingsDesktop": "Desktop",
+  "settingsConnection": "Connection",
+  "connectionEncrypted": "Encrypted (HTTPS)",
+  "connectionPlain": "Not encrypted (HTTP on the local network)",
+  "settingsLastSync": "Last synced",
+  "settingsNever": "Never",
+  "settingsSyncNow": "Sync now",
+  "settingsUnpair": "Unpair this device",
+  "settingsVersion": "Version",
+  "unpairTitle": "Unpair this device?",
+  "unpairBody": "The copy of your data on this device is erased. Your data stays on the desktop.",
+  "unpairPending": "{count, plural, =1{1 change was not sent yet and will be lost.} other{{count} changes were not sent yet and will be lost.}}",
+  "@unpairPending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unpairConfirm": "Unpair and erase",
+  "unpairNotTold": "The desktop could not be told. Remove this device in Settings > Mobile devices on the desktop.",
+  "conflictTitle": "Which copy do you want to keep?",
+  "conflictBody": "This device holds data from a different Fire Tools database than the one on the desktop. The two copies are not merged.",
+  "conflictKeepDesktop": "Use the desktop's data",
+  "conflictKeepDesktopHint": "The copy on this device is replaced.",
+  "conflictKeepDevice": "Use this device's data",
+  "conflictKeepDeviceHint": "The desktop backs up its database first, then its data is replaced.",
+  "conflictViewOnly": "This device is view only, so it can only take the desktop's data.",
+  "conflictFailed": "Nothing was replaced: {message}",
+  "@conflictFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "working": "Working…",
+  "revokedTitle": "This device was removed",
+  "revokedBody": "The desktop no longer accepts this device. Create a new pairing code in Settings > Mobile devices on the desktop to pair it again.",
+  "revokedPairAgain": "Pair again",
+  "revokedKeepNote": "Pairing again keeps the copy saved on this device.",
+  "revokedErase": "Erase the data on this device"
+}

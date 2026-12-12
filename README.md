@@ -1,2 +1,120 @@
-# fire-tools-mobile
-Fire Tools for Android: pairs with the desktop app over Wi-Fi or Tailscale and syncs through it
+# Fire Tools for Android
+
+[![CI](https://github.com/fire-tools-inc/fire-tools-mobile/actions/workflows/ci.yml/badge.svg)](https://github.com/fire-tools-inc/fire-tools-mobile/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+<p>
+  <img src="docs/screenshots/pair.png" alt="Pairing screen with QR scan, desktop address and pairing code" width="230" />
+  <img src="docs/screenshots/overview.png" alt="Overview with net worth, monthly spending and portfolio" width="230" />
+  <img src="docs/screenshots/cashflow.png" alt="Cashflow for a month with expenses and income" width="230" />
+</p>
+
+The Android companion of [Fire Tools](https://github.com/fire-tools-inc/app), the local-first FIRE and
+personal finance app. It pairs with the desktop app over your Wi-Fi or your Tailscale network, keeps a copy
+of your data on the phone, and syncs through the desktop. There is no cloud account and no server of ours:
+the desktop database stays the source of truth.
+
+> **Status: early (0.1.0).** The app is built and tested against the desktop's device API, but there is no
+> store release yet and it has not been tried on a wide range of phones. It needs a desktop build with
+> **Settings > Mobile devices**, which is added by [fire-tools-inc/app#388](https://github.com/fire-tools-inc/app/pull/388).
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Why](#why)
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Connection options](#connection-options)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
+## Quick start
+
+You need Flutter 3.50 or newer, JDK 17 and the Android SDK (see [docs/development.md](docs/development.md)).
+
+```bash
+flutter pub get
+```
+
+```bash
+flutter run
+```
+
+Then, on the desktop, open **Settings > Mobile devices**, turn it on and create a pairing code. In the app,
+scan the QR code, or type the address and the code. The code works once and expires after ten minutes.
+
+To install a build on a phone without a cable session:
+
+```bash
+flutter build apk --release
+```
+
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Release builds are signed with the
+debug key until the project has a release key, so they are for your own devices only.
+
+## Why
+
+The desktop app keeps everything in an encrypted database on your computer. That is the point of it, and it
+is also why you cannot check a number or log a coffee when you are away from the desk. This app gives the
+phone a copy that follows the desktop, without moving your data to somebody else's computer.
+
+## How it works
+
+1. The desktop opens a listener for devices on your private network (port 47821) or behind Tailscale Serve.
+2. You pair once with a one-time code. The phone gets its own token, stored in the Android Keystore. You can
+   remove a device from the desktop at any time.
+3. The phone copies the five data areas (settings, FIRE calculator, asset allocation, cashflow, net worth)
+   and asks the desktop for changes every few seconds while the app is open.
+4. Without the desktop, the app shows the saved copy. Edits wait in a queue and are sent when the desktop is
+   reachable again.
+5. If the desktop database is a different one than the copy came from, nothing is merged. You choose:
+   desktop first (the copy on the phone is replaced) or this device first (the desktop backs up its database,
+   then takes the phone's data).
+
+Details: [docs/architecture.md](docs/architecture.md).
+
+## Features
+
+| | |
+| --- | --- |
+| **Pairing** | QR scan or typed address and code. Full access or view only, decided on the desktop. |
+| **Overview** | Net worth of the latest month, spending and income of the current month, portfolio value. |
+| **Cashflow** | Expenses and income by month, with your categories and renames from the desktop. Add or delete an expense with full access. |
+| **Net worth** | Assets, cash, pensions, debts and unpaid taxes by month, computed as on the desktop. |
+| **Allocation** | Portfolio total, split by asset class, holdings. |
+| **Offline** | Reads the saved copy. Queues edits and sends them in order later. |
+| **Privacy** | Follows the desktop's privacy mode and number format. No analytics, no third-party services. |
+| **Languages** | English, Italian, French, German, Spanish. |
+
+Not there yet: editing anything other than expenses, charts, the FIRE calculator view, iOS. See
+[docs/architecture.md](docs/architecture.md#limits-of-this-version).
+
+## Connection options
+
+| Address | Encrypted | When to use |
+| --- | --- | --- |
+| `https://<device>.<tailnet>.ts.net` (Tailscale Serve) | Yes | Recommended. Works from anywhere your tailnet reaches. |
+| `http://<private IP>:47821` (Wi-Fi) | No | Only on a network you trust. The app warns before pairing. |
+
+The app refuses plain HTTP to anything that is not a private address, and it trusts only the system
+certificate authorities for HTTPS.
+
+## Documentation
+
+- [User guide](docs/user-guide.md): pairing, syncing, access levels, unpairing, troubleshooting.
+- [Architecture](docs/architecture.md): sync model, storage, security decisions, limits.
+- [Development](docs/development.md): toolchain, tests, contract test against the desktop, screenshots.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Agents working in this repository start from [AGENTS.md](AGENTS.md).
+
+## Security
+
+Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

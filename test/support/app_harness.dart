@@ -1,0 +1,53 @@
+import 'package:fire_tools_mobile/src/app.dart';
+import 'package:fire_tools_mobile/src/pairing/pairing.dart';
+import 'package:fire_tools_mobile/src/state/app_controller.dart';
+import 'package:fire_tools_mobile/src/sync/local_store.dart';
+import 'package:fire_tools_mobile/src/ui/pair_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_desktop.dart';
+
+/// The whole app wired to an in-memory desktop.
+class AppHarness {
+  final desktop = FakeDesktop()..seedAll();
+  final pairingStore = MemoryPairingStore();
+  final localStore = MemoryLocalStore();
+
+  Future<void> pairAs(DeviceAccess access) => pairingStore.save(desktop.issuePairing(access: access));
+
+  Future<void> pump(WidgetTester tester, {QrScanner? scanner, Locale? locale}) async {
+    tester.view
+      ..physicalSize = const Size(1080, 2400)
+      ..devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    if (locale != null) {
+      tester.platformDispatcher.localesTestValue = [locale];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    }
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dependenciesProvider.overrideWithValue(
+            AppDependencies(
+              pairingStore: pairingStore,
+              localStore: localStore,
+              pairingApi: FakePairingApi(desktop),
+              apiFactory: (pairing) => FakeDesktopApi(desktop, pairing),
+              now: () => fixedNow,
+            ),
+          ),
+        ],
+        child: FireToolsApp(scanner: scanner),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Lets the app ask the desktop for changes, as it does every few seconds.
+  Future<void> poll(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  }
+}

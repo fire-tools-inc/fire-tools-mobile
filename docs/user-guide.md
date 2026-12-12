@@ -1,0 +1,78 @@
+# User guide
+
+## What you need
+
+- An Android phone or tablet with Android 7.0 or newer.
+- Fire Tools on your computer, with **Settings > Mobile devices** available.
+- The phone and the computer on the same Wi-Fi, or both on the same Tailscale network.
+
+## Pair
+
+1. On the computer: **Settings > Mobile devices**, turn it on, pick **View and edit** or **View only**, and
+   create a pairing code. The desktop shows a QR code, an address and an 8-character code.
+2. On the phone: tap **Scan QR code** and point the camera at the screen. Or type the address and the code.
+3. Give the device a name you will recognize in the desktop's device list.
+
+The code works once and expires after ten minutes. After five wrong attempts the desktop locks the code and
+you create a new one.
+
+The camera is used only for this scan. If you refuse the permission, type the address and the code instead.
+
+### Which address
+
+| Address on the desktop | What it means |
+| --- | --- |
+| `https://...ts.net` | Tailscale. Encrypted. Works wherever both devices reach your tailnet. |
+| `http://192.168.x.x:47821` (or another private address) | Wi-Fi. Not encrypted: anyone on that network could read the traffic. Use it at home, not on public Wi-Fi. |
+
+## Sync
+
+- While the app is open it asks the desktop for changes every few seconds. **Settings > Sync now** asks at once.
+- When the desktop is off or out of reach, a banner says so and you see the saved copy.
+- With **View and edit**, you can add or delete expenses. They show at once, wait if the desktop is not
+  reachable, and are sent in order later. The banner counts what is waiting.
+- If the desktop refuses a change, the change is dropped, the app tells you why and reads the desktop's data
+  again.
+
+Nothing syncs while the app is closed or in the background.
+
+## View only
+
+A view-only device shows everything and changes nothing. To change the access level, remove the device on
+the desktop and pair it again.
+
+## A different desktop database
+
+If you restore another database on the desktop, or pair with a second computer, the copy on the phone no
+longer matches. The app stops and asks:
+
+- **Use the desktop's data**: the copy on the phone, including edits still waiting, is replaced.
+- **Use this device's data**: the desktop backs up its database first. Only then is its data replaced with
+  the phone's. If the backup fails, nothing is replaced. Not available on a view-only device.
+
+The two copies are never merged.
+
+## Unpair
+
+**Settings > Unpair this device** removes the device from the desktop and erases the copy and the token on
+the phone. Your data stays on the desktop. If the desktop is not reachable, the phone is still erased; remove
+the device from the list on the desktop the next time you are there.
+
+If you remove the device on the desktop instead, the app says so at the next sync. You can then pair again
+and keep the saved copy, or erase it.
+
+## Privacy mode and formats
+
+The app uses the desktop's settings: currency, decimal separator, decimal places, privacy mode (amounts
+hidden) and your category names. Change them on the desktop.
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| "The desktop could not be reached" | Is Fire Tools running, with Mobile devices on? Same Wi-Fi or tailnet? Is Tailscale connected on the phone? |
+| "This pairing code is not valid or has expired" | Create a new code. Codes expire after ten minutes and work once. |
+| "Plain HTTP only works with a private network address" | Use the Tailscale `https://` address, or the computer's private IP. |
+| Pairing by HTTPS fails with a certificate error | The app trusts publicly trusted certificates only. Tailscale Serve provides one; a self-signed certificate does not work. |
+| Totals differ slightly from the desktop | Amounts in another currency use the fallback rates saved in the desktop settings, not live rates. Entries without a rate are left out and counted in a note. |
+| "This device was removed" | The device was removed on the desktop. Pair again. |
