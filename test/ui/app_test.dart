@@ -88,6 +88,37 @@ void main() {
       expect(find.textContaining('data is not encrypted'), findsNothing);
     });
 
+    testWidgets('a Tailscale address is shown as Tailscale, not as unencrypted Wi-Fi', (tester) async {
+      final harness = AppHarness();
+      await harness.pump(tester);
+      expect(find.textContaining('anywhere with Tailscale'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('pair-address')), '100.101.102.103:47821');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('This is a Tailscale address'), findsOneWidget);
+      expect(find.textContaining('data is not encrypted'), findsNothing);
+
+      await tester.enterText(find.byKey(const Key('pair-code')), 'ABCD2345');
+      await tester.tap(find.byKey(const Key('pair-submit')));
+      await tester.pumpAndSettle();
+      expect((await harness.pairingStore.load())!.desktop.display, 'http://100.101.102.103:47821');
+
+      await _open(tester, 'Settings');
+      expect(find.text('Tailscale (encrypted between your devices)'), findsOneWidget);
+      expect(find.textContaining('Not encrypted'), findsNothing);
+    });
+
+    testWidgets('an unreachable Tailscale address says to check Tailscale on both sides', (tester) async {
+      final harness = AppHarness();
+      harness.desktop.reachable = false;
+      await harness.pump(tester);
+      await tester.enterText(find.byKey(const Key('pair-address')), 'synthetic-desktop.example-tailnet.ts.net');
+      await tester.enterText(find.byKey(const Key('pair-code')), 'ABCD2345');
+      await tester.tap(find.byKey(const Key('pair-submit')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('could not be reached through Tailscale'), findsOneWidget);
+    });
+
     testWidgets('a wrong code and an unreachable desktop are reported in words', (tester) async {
       final harness = AppHarness();
       await harness.pump(tester);

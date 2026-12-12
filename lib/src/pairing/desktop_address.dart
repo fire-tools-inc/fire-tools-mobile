@@ -8,6 +8,18 @@ const String pairingParameter = 'pair';
 
 enum PairingLinkError { empty, invalid, unsupportedScheme, notPrivateNetwork }
 
+/// What protects the traffic between this device and the desktop.
+enum ConnectionKind {
+  /// TLS, for example through Tailscale Serve.
+  https,
+
+  /// Plain HTTP to a tailnet address: inside the tunnel Tailscale encrypts.
+  tailscale,
+
+  /// Plain HTTP on the Wi-Fi or wired network: not encrypted.
+  localNetwork,
+}
+
 class PairingLinkException implements Exception {
   const PairingLinkException(this.error);
 
@@ -24,6 +36,15 @@ class DesktopAddress {
   final Uri origin;
 
   bool get isEncrypted => origin.scheme == 'https';
+
+  ConnectionKind get connection {
+    if (isEncrypted) return ConnectionKind.https;
+    final address = InternetAddress.tryParse(origin.host);
+    return address != null && isTailscaleAddress(address) ? ConnectionKind.tailscale : ConnectionKind.localNetwork;
+  }
+
+  /// True when the desktop is only reachable with Tailscale connected on this device.
+  bool get usesTailscale => connection == ConnectionKind.tailscale || origin.host.toLowerCase().endsWith('.ts.net');
 
   Uri get apiBase => origin.replace(path: '/api/v1');
 
@@ -121,6 +142,18 @@ bool isPrivateNetworkAddress(InternetAddress address) {
   return loopback || uniqueLocal || linkLocal;
 }
 
+/// True for the ranges Tailscale gives to devices: `100.64.0.0/10` and `fd7a:115c:a1e0::/48`.
+bool isTailscaleAddress(InternetAddress address) {
+  final b = address.rawAddress;
+  if (address.type == InternetAddressType.IPv4) return _isCarrierGradeNat(b);
+  if (address.type != InternetAddressType.IPv6 || b.length != 16) return false;
+  final mapped = b.sublist(0, 10).every((byte) => byte == 0) && b[10] == 0xff && b[11] == 0xff;
+  if (mapped) return _isCarrierGradeNat(b.sublist(12));
+  return b[0] == 0xfd && b[1] == 0x7a && b[2] == 0x11 && b[3] == 0x5c && b[4] == 0xa1 && b[5] == 0xe0;
+}
+
+bool _isCarrierGradeNat(List<int> b) => b.length == 4 && b[0] == 100 && b[1] >= 64 && b[1] <= 127;
+
 bool _isPrivateIPv4(List<int> b) {
   if (b.length != 4) return false;
   return b[0] == 127 ||
@@ -128,5 +161,5 @@ bool _isPrivateIPv4(List<int> b) {
       (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
       (b[0] == 192 && b[1] == 168) ||
       (b[0] == 169 && b[1] == 254) ||
-      (b[0] == 100 && b[1] >= 64 && b[1] <= 127);
+      _isCarrierGradeNat(b);
 }

@@ -1,3 +1,5 @@
+import '../pairing/desktop_address.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,9 +61,17 @@ class SettingsPage extends ConsumerWidget {
           subtitle: Text(pairing.desktop.display),
         ),
         ListTile(
-          leading: Icon(pairing.desktop.isEncrypted ? Icons.lock_outline : Icons.lock_open),
+          leading: Icon(switch (pairing.desktop.connection) {
+            ConnectionKind.https => Icons.lock_outline,
+            ConnectionKind.tailscale => Icons.vpn_lock,
+            ConnectionKind.localNetwork => Icons.lock_open,
+          }),
           title: Text(l10n.settingsConnection),
-          subtitle: Text(pairing.desktop.isEncrypted ? l10n.connectionEncrypted : l10n.connectionPlain),
+          subtitle: Text(switch (pairing.desktop.connection) {
+            ConnectionKind.https => l10n.connectionEncrypted,
+            ConnectionKind.tailscale => l10n.connectionTailscale,
+            ConnectionKind.localNetwork => l10n.connectionPlain,
+          }),
         ),
         ListTile(
           leading: const Icon(Icons.sync),

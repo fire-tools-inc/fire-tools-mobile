@@ -86,6 +86,9 @@ The copy and the desktop are never merged. `SyncEngine.resolveConflict`:
   security config because Wi-Fi pairing needs it, and `DesktopAddress.parse` restricts it in code to
   literal private addresses (loopback, RFC 1918, link-local, CGNAT `100.64.0.0/10`, IPv6 ULA and
   link-local): the same ranges the desktop accepts connections from. Redirects are not followed.
+  `DesktopAddress.connection` tells the three cases apart for the user: HTTPS, plain HTTP to a tailnet
+  address (`100.64.0.0/10` or `fd7a:115c:a1e0::/48`, encrypted by Tailscale's tunnel when both devices are on
+  the tailnet), and plain HTTP on the local network (not encrypted, with a warning before pairing).
 - **Permissions**: `INTERNET`, and `CAMERA` for the QR scan only (optional).
 - **Logs**: section, event and error code. No tokens, pairing codes, amounts or descriptions.
 

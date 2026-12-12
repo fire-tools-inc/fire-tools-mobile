@@ -62,7 +62,8 @@ phone a copy that follows the desktop, without moving your data to somebody else
 
 ## How it works
 
-1. The desktop opens a listener for devices on your private network (port 47821) or behind Tailscale Serve.
+1. The desktop opens a listener for devices on your private network (port 47821), through Tailscale, or
+   both at once (**Connection: Both** in the desktop settings).
 2. You pair once with a one-time code. The phone gets its own token, stored in the Android Keystore. You can
    remove a device from the desktop at any time.
 3. The phone copies the five data areas (settings, FIRE calculator, asset allocation, cashflow, net worth)
@@ -79,7 +80,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 
 | | |
 | --- | --- |
-| **Pairing** | QR scan or typed address and code. Full access or view only, decided on the desktop. |
+| **Pairing** | QR scan or typed address and code, over Wi-Fi or Tailscale. Full access or view only, decided on the desktop. |
 | **Overview** | Net worth of the latest month, spending and income of the current month, portfolio value. |
 | **Cashflow** | Expenses and income by month, with your categories and renames from the desktop. Add or delete an expense with full access. |
 | **Net worth** | Assets, cash, pensions, debts and unpaid taxes by month, computed as on the desktop. |
@@ -95,11 +96,15 @@ Not there yet: editing anything other than expenses, charts, the FIRE calculator
 
 | Address | Encrypted | When to use |
 | --- | --- | --- |
-| `https://<device>.<tailnet>.ts.net` (Tailscale Serve) | Yes | Recommended. Works from anywhere your tailnet reaches. |
+| `https://<device>.<tailnet>.ts.net` (Tailscale Serve) | Yes, HTTPS | Recommended. Works from anywhere your tailnet reaches. |
+| `http://<tailnet IP>:47821` (Tailscale, no Serve) | Yes, by Tailscale | Same reach, no Serve setup. The desktop offers it with **Connection: Both**. |
 | `http://<private IP>:47821` (Wi-Fi) | No | Only on a network you trust. The app warns before pairing. |
 
-The app refuses plain HTTP to anything that is not a private address, and it trusts only the system
-certificate authorities for HTTPS.
+The desktop can offer Wi-Fi and Tailscale at the same time and shows a QR code for each address. Pair with
+the Tailscale one to use the app both at home and away; Tailscale must be connected on the phone.
+
+The app refuses plain HTTP to anything that is not a private or tailnet address, and it trusts only the
+system certificate authorities for HTTPS.
 
 ## Documentation
 

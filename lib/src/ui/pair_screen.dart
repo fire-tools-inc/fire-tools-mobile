@@ -111,7 +111,10 @@ class _PairScreenState extends ConsumerState<PairScreen> {
       await ref.read(appControllerProvider.notifier).pair(desktop, code, _name.text.trim());
     } on ApiException catch (error) {
       log.warning('pairing', 'Pairing failed: $error');
-      if (mounted) setState(() => _failure = apiErrorMessage(l10n, error));
+      final viaTailscale = error.isUnreachable && desktop.usesTailscale;
+      if (mounted) {
+        setState(() => _failure = viaTailscale ? l10n.errorUnreachableTailscale : apiErrorMessage(l10n, error));
+      }
     } on Object catch (error) {
       log.error('pairing', 'Pairing failed unexpectedly.', error);
       if (mounted) setState(() => _failure = l10n.errorUnexpected('unexpected'));
@@ -136,6 +139,11 @@ class _PairScreenState extends ConsumerState<PairScreen> {
             Text(l10n.pairTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 12),
             Text(l10n.pairIntro, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 8),
+            Text(
+              l10n.pairNetworks,
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: _working ? null : _scan,
@@ -158,9 +166,13 @@ class _PairScreenState extends ConsumerState<PairScreen> {
                 border: const OutlineInputBorder(),
               ),
             ),
-            if (desktop != null && !desktop.isEncrypted) ...[
+            if (desktop?.connection == ConnectionKind.localNetwork) ...[
               const SizedBox(height: 8),
               _Notice(icon: Icons.lock_open, text: l10n.pairUnencryptedWarning, color: theme.colorScheme.tertiary),
+            ],
+            if (desktop?.connection == ConnectionKind.tailscale) ...[
+              const SizedBox(height: 8),
+              _Notice(icon: Icons.vpn_lock, text: l10n.pairTailscaleNotice, color: theme.colorScheme.primary),
             ],
             const SizedBox(height: 16),
             TextField(

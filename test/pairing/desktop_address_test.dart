@@ -76,6 +76,30 @@ void main() {
       }
     });
 
+    test('tells a Tailscale connection from HTTPS and from the local network', () {
+      ConnectionKind kind(String address) => DesktopAddress.parse(address).connection;
+
+      expect(kind('https://synthetic-desktop.example-tailnet.ts.net'), ConnectionKind.https);
+      expect(kind('https://desktop.example.test'), ConnectionKind.https);
+      expect(kind('http://100.101.102.103:47821'), ConnectionKind.tailscale);
+      expect(kind('100.64.0.1'), ConnectionKind.tailscale);
+      expect(kind('http://100.127.255.254:47821'), ConnectionKind.tailscale);
+      expect(kind('http://[fd7a:115c:a1e0::1]:47821'), ConnectionKind.tailscale);
+      expect(kind('http://192.168.1.20:47821'), ConnectionKind.localNetwork);
+      expect(kind('http://10.0.0.7:47821'), ConnectionKind.localNetwork);
+      expect(kind('http://[fd00::1]:47821'), ConnectionKind.localNetwork);
+      expect(kind('http://[::ffff:100.101.102.103]:47821'), ConnectionKind.tailscale);
+    });
+
+    test('knows which addresses need Tailscale on the device', () {
+      expect(DesktopAddress.parse('synthetic-desktop.example-tailnet.ts.net').usesTailscale, isTrue);
+      expect(DesktopAddress.parse('https://SYNTHETIC-desktop.example-tailnet.TS.NET').usesTailscale, isTrue);
+      expect(DesktopAddress.parse('100.101.102.103').usesTailscale, isTrue);
+      expect(DesktopAddress.parse('https://desktop.example.test').usesTailscale, isFalse);
+      expect(DesktopAddress.parse('https://not-ts.net.example.test').usesTailscale, isFalse);
+      expect(DesktopAddress.parse('192.168.1.20').usesTailscale, isFalse);
+    });
+
     test('refuses empty, malformed and non-web input', () {
       expect(() => DesktopAddress.parse('   '), throwsLinkError(PairingLinkError.empty));
       expect(() => DesktopAddress.parse('ftp://192.168.1.20'), throwsLinkError(PairingLinkError.unsupportedScheme));

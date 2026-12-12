@@ -8,8 +8,10 @@
 
 ## Pair
 
-1. On the computer: **Settings > Mobile devices**, turn it on, pick **View and edit** or **View only**, and
-   create a pairing code. The desktop shows a QR code, an address and an 8-character code.
+1. On the computer: **Settings > Mobile devices**, turn it on and pick a **Connection**: Wi-Fi, Tailscale,
+   or **Both** to have Tailscale on top of your Wi-Fi. Pick **View and edit** or **View only**, and create
+   a pairing code. The desktop shows a QR code, an address and an 8-character code. With several addresses
+   it lets you choose which one the QR code uses.
 2. On the phone: tap **Scan QR code** and point the camera at the screen. Or type the address and the code.
 3. Give the device a name you will recognize in the desktop's device list.
 
@@ -22,8 +24,15 @@ The camera is used only for this scan. If you refuse the permission, type the ad
 
 | Address on the desktop | What it means |
 | --- | --- |
-| `https://...ts.net` | Tailscale. Encrypted. Works wherever both devices reach your tailnet. |
+| `https://...ts.net` | Tailscale Serve. Encrypted (HTTPS). Works wherever both devices reach your tailnet. |
+| `http://100.x.x.x:47821` | The computer's Tailscale address, offered with **Connection: Both** before Tailscale Serve is set up. Tailscale encrypts it. Works wherever both devices reach your tailnet. |
 | `http://192.168.x.x:47821` (or another private address) | Wi-Fi. Not encrypted: anyone on that network could read the traffic. Use it at home, not on public Wi-Fi. |
+
+A Tailscale address needs the Tailscale app installed and connected on the phone, signed in to the same
+tailnet as the computer. Paired that way, the app works at home and away.
+
+The app remembers one address. A phone paired with the Wi-Fi address reaches the desktop only on that
+network; to also use it away from home, unpair and pair again with the Tailscale address.
 
 ## Sync
 
@@ -71,6 +80,7 @@ hidden) and your category names. Change them on the desktop.
 | What you see | What to check |
 | --- | --- |
 | "The desktop could not be reached" | Is Fire Tools running, with Mobile devices on? Same Wi-Fi or tailnet? Is Tailscale connected on the phone? |
+| "The desktop could not be reached through Tailscale" | Is Tailscale connected on the phone and on the computer, in the same tailnet? On the computer, is the connection set to Tailscale or Both? |
 | "This pairing code is not valid or has expired" | Create a new code. Codes expire after ten minutes and work once. |
 | "Plain HTTP only works with a private network address" | Use the Tailscale `https://` address, or the computer's private IP. |
 | Pairing by HTTPS fails with a certificate error | The app trusts publicly trusted certificates only. Tailscale Serve provides one; a self-signed certificate does not work. |

@@ -4,6 +4,10 @@
 //
 //   node scripts/contract-desktop.mjs <path to a built checkout of fire-tools-inc/app>
 //
+// The device listener binds loopback. Set FIRE_TOOLS_CONTRACT_HOST=0.0.0.0 to
+// bind every interface, as the desktop does for Wi-Fi, and reach it at this
+// computer's private or tailnet address.
+//
 // Prints one JSON line: {"origin": "...", "control": "..."}. `origin` is what a
 // device pairs with. `control` is a loopback helper for the test:
 //   POST /pairing?access=full|read   a new pairing code
@@ -51,7 +55,7 @@ const server = await embed.startEmbeddedServer({
 const registry = embed.createDeviceRegistry({ file: join(directory, 'paired-devices.json') });
 const listener = await server.openDeviceListener({
   port: await freePort(),
-  host: '127.0.0.1',
+  host: process.env.FIRE_TOOLS_CONTRACT_HOST || '127.0.0.1',
   authenticate: registry.authenticate,
   claimPairing: registry.claim,
   revokeDevice: registry.revoke,

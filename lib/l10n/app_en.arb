@@ -3,6 +3,7 @@
   "appTitle": "Fire Tools",
   "pairTitle": "Pair with your desktop",
   "pairIntro": "Open Fire Tools on your computer, go to Settings > Mobile devices and create a pairing code. Then scan the QR code, or type the address and the code here.",
+  "pairNetworks": "Works on the same Wi-Fi, or from anywhere with Tailscale.",
   "pairScan": "Scan QR code",
   "pairAddressLabel": "Desktop address",
   "pairAddressHint": "192.168.1.20:47821 or name.tailnet.ts.net",
@@ -12,6 +13,7 @@
   "pairSubmit": "Pair",
   "pairWorking": "Pairing…",
   "pairUnencryptedWarning": "This address uses plain HTTP: data is not encrypted on the Wi-Fi network. Use it only on a network you trust, or use the Tailscale address for an encrypted connection.",
+  "pairTailscaleNotice": "This is a Tailscale address. Tailscale encrypts the connection while this device and the computer are connected to your tailnet.",
   "pairStorageNote": "This device keeps a copy of your data so you can read it while the desktop is off. Unpairing erases the copy.",
   "errorAddressEmpty": "Enter the address shown on the desktop.",
   "errorAddressInvalid": "This is not a valid address.",
@@ -24,6 +26,7 @@
   "errorRateLimited": "Too many attempts. Wait a minute and try again.",
   "errorNetworkNotAllowed": "The desktop only accepts devices on the same private network or tailnet.",
   "errorUnreachable": "The desktop could not be reached. Check that Fire Tools is open, that Mobile devices is on, and that this device is on the same network.",
+  "errorUnreachableTailscale": "The desktop could not be reached through Tailscale. Check that Tailscale is connected on this device and on the computer, that Fire Tools is open and that Mobile devices is on.",
   "errorUnexpected": "Something went wrong ({code}).",
   "@errorUnexpected": {
     "placeholders": {
@@ -148,6 +151,7 @@
   "settingsDesktop": "Desktop",
   "settingsConnection": "Connection",
   "connectionEncrypted": "Encrypted (HTTPS)",
+  "connectionTailscale": "Tailscale (encrypted between your devices)",
   "connectionPlain": "Not encrypted (HTTP on the local network)",
   "settingsLastSync": "Last synced",
   "settingsNever": "Never",
