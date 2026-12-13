@@ -122,6 +122,83 @@ void main() {
     }
   }, skip: skip);
 
+  test('a write says which revision it replaced, and edits made offline wait when the desktop changed', () async {
+    final pairing = await pair(DeviceAccess.full);
+    final api = DioDesktopApi(pairing);
+    addTearDown(api.close);
+    final store = MemoryLocalStore();
+    final engine = engineFor(pairing, store);
+    addTearDown(engine.dispose);
+    await engine.start();
+    await engine.sync();
+    expect(engine.state.phase, SyncPhase.idle, reason: '${engine.state.issue?.code}: ${engine.state.issue?.message}');
+
+    Future<int> revision() async => (await api.syncStatus()).domains[SyncDomain.expenseTracker]!.revision;
+    JsonMap expense(String id, String description) => upsertExpenseChangeset(
+      expenseEntity(
+        ExpenseDraft(
+          date: DateTime(2026, 12, 12),
+          amount: 4.5,
+          description: description,
+          category: 'DINING_OUT',
+          expenseType: 'WANT',
+        ),
+        id: id,
+      ),
+      year: 2026,
+      month: 12,
+    );
+
+    final before = await revision();
+    final written = await api.patchState(SyncDomain.expenseTracker, expense('mob-contract-0001', 'Contract write'));
+    expect(written.previousRevision, before);
+    expect(written.revision, await revision());
+    expect(written.revision, isNot(before));
+    await engine.sync();
+
+    // Out of reach: nothing listens at the only address this engine knows.
+    final dead = DesktopAddress.parse('http://127.0.0.1:9');
+    final away = engineFor(pairing.copyWith(desktop: dead, addresses: [dead], identityProven: true), store);
+    await away.start();
+    await away.addExpense(
+      ExpenseDraft(
+        date: DateTime(2026, 12, 12),
+        amount: 6,
+        description: 'Contract offline snack',
+        category: 'DINING_OUT',
+        expenseType: 'WANT',
+      ),
+    );
+    await away.sync();
+    expect(away.state.phase, SyncPhase.offline);
+    expect(away.state.pendingCount, 1);
+    away.dispose();
+
+    // Meanwhile the desktop's own user adds an expense.
+    final onDesktop = await control.patch<Object>(
+      '/desktop/state/expenseTracker',
+      data: expense('exp-contract-desktop', 'Contract desktop entry'),
+    );
+    expect(onDesktop.statusCode, 200);
+
+    final back = engineFor(pairing, store);
+    addTearDown(back.dispose);
+    await back.start();
+    await back.sync();
+    expect(back.state.phase, SyncPhase.held, reason: '${back.state.issue?.code}: ${back.state.issue?.message}');
+    expect(back.state.heldCount, 1);
+    expect(descriptions(await desktopState(SyncDomain.expenseTracker)), isNot(contains('Contract offline snack')));
+
+    await back.resolveHeld(send: true);
+    expect(back.state.phase, SyncPhase.idle, reason: '${back.state.issue?.code}: ${back.state.issue?.message}');
+    expect(back.state.issue, isNull);
+    expect(
+      descriptions(await desktopState(SyncDomain.expenseTracker)),
+      containsAll(['Contract write', 'Contract desktop entry', 'Contract offline snack']),
+    );
+    expect(back.state.document(SyncDomain.expenseTracker), await desktopState(SyncDomain.expenseTracker));
+  }, skip: skip);
+
   test('pair, mirror, edit, take over a different database, lose access', () async {
     final pairing = await pair(DeviceAccess.full);
     expect(pairing.device.access, DeviceAccess.full);

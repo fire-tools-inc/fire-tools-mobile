@@ -48,11 +48,33 @@ must be connected on the phone. With a desktop that only offers Wi-Fi, the app w
 - While the app is open it asks the desktop for changes every few seconds. **Settings > Sync now** asks at once.
 - When the desktop is off or out of reach, a banner says so and you see the saved copy.
 - With **View and edit**, you can add or delete expenses. They show at once, wait if the desktop is not
-  reachable, and are sent in order later. The banner counts what is waiting.
+  reachable, and are sent in order later. The banner counts what is waiting, and an expense that is not on
+  the desktop yet says **Waiting to be sent** in the list.
 - If the desktop refuses a change, the change is dropped, the app tells you why and reads the desktop's data
   again.
 
-Nothing syncs while the app is closed or in the background.
+Nothing syncs while the app is closed or in the background. Open the app when the desktop is reachable to
+send what is waiting.
+
+## Working offline
+
+You do not need the desktop to use the app. Away from it you see the saved copy, and with **View and edit**
+you can keep adding and deleting expenses. They are kept on the phone, also if you close the app or restart
+the phone.
+
+When the desktop answers again:
+
+- If its cashflow did not change while you were away, your changes are sent and that is all.
+- If it changed, for example because you edited it on the computer, nothing is sent. A banner says that
+  your changes were not sent. Tap **Review** and choose:
+  - **Send**: your changes are added to what the desktop holds now. What changed on the desktop stays.
+  - **Discard**: your changes are removed from the phone and the desktop's data is shown.
+  - **Not now**: you decide later. Your changes stay on the phone and you can keep adding more.
+
+<img src="screenshots/held.png" alt="Cashflow with a banner saying one change was not sent because the desktop's data changed, and the expense marked as waiting" width="230" />
+
+Only the part you changed is checked. A new price in the portfolio on the desktop does not hold back an
+expense added on the phone.
 
 ## View only
 
@@ -95,3 +117,4 @@ hidden) and your category names. Change them on the desktop.
 | Pairing by HTTPS fails with a certificate error | The app trusts publicly trusted certificates only. Tailscale Serve provides one; a self-signed certificate does not work. |
 | Totals differ slightly from the desktop | Amounts in another currency use the fallback rates saved in the desktop settings, not live rates. Entries without a rate are left out and counted in a note. |
 | "This device was removed" | The device was removed on the desktop. Pair again. |
+| "Changes were not sent: the desktop's data changed in the meantime" | The desktop's cashflow changed while your changes waited. Tap **Review** and send or discard them. It can also appear after a bad connection cut a sync halfway; sending is safe then too. |

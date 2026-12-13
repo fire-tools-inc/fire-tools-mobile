@@ -264,12 +264,85 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Mock snack'), findsOneWidget);
       expect(find.text('1 change waiting to be sent'), findsOneWidget);
+      expect(find.textContaining('Waiting to be sent'), findsOneWidget);
 
       harness.desktop.reachable = true;
       await harness.poll(tester);
       expect(find.text('1 change waiting to be sent'), findsNothing);
+      expect(find.textContaining('Waiting to be sent'), findsNothing);
       expect(find.text('Desktop not reachable. Showing the saved copy.'), findsNothing);
       expect(harness.desktop.expenses(2026, 12).map((e) => e['description']), contains('Mock snack'));
+    });
+
+    group('the desktop changed while an edit made offline waited', () {
+      Future<AppHarness> held(WidgetTester tester) async {
+        final harness = AppHarness();
+        await harness.pairAs(DeviceAccess.full);
+        await harness.pump(tester);
+        harness.desktop.reachable = false;
+        await harness.poll(tester);
+        await _open(tester, 'Cashflow');
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const Key('expense-amount')), '7');
+        await tester.enterText(find.byKey(const Key('expense-description')), 'Mock snack');
+        await tester.tap(find.byKey(const Key('expense-save')));
+        await tester.pumpAndSettle();
+
+        final onDesktop = cashflowDocument()..['currentMonth'] = 12;
+        harness.desktop
+          ..write(SyncDomain.expenseTracker, onDesktop)
+          ..reachable = true;
+        await harness.poll(tester);
+        return harness;
+      }
+
+      const banner = "1 change was not sent: the desktop's data changed in the meantime.";
+
+      testWidgets('nothing is sent and the app asks', (tester) async {
+        final harness = await held(tester);
+
+        expect(find.text(banner), findsOneWidget);
+        expect(find.text('1 change waiting to be sent'), findsNothing);
+        expect(find.text('Mock snack'), findsOneWidget);
+        expect(harness.desktop.patches, isEmpty);
+
+        await tester.tap(find.text('Review'));
+        await tester.pumpAndSettle();
+        expect(find.text('Send the changes made on this device?'), findsOneWidget);
+        await tester.tap(find.text('Not now'));
+        await tester.pumpAndSettle();
+        expect(find.text(banner), findsOneWidget);
+        expect(harness.desktop.patches, isEmpty);
+      });
+
+      testWidgets('send adds the edit to what the desktop holds', (tester) async {
+        final harness = await held(tester);
+
+        await tester.tap(find.text('Review'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('held-send')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(banner), findsNothing);
+        expect(find.text('Mock snack'), findsOneWidget);
+        expect(harness.desktop.expenses(2026, 12).map((e) => e['description']), contains('Mock snack'));
+        expect(harness.desktop.data[SyncDomain.expenseTracker]!['currentMonth'], 12);
+      });
+
+      testWidgets('discard removes the edit from the device', (tester) async {
+        final harness = await held(tester);
+
+        await tester.tap(find.text('Review'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('held-discard')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(banner), findsNothing);
+        expect(find.text('Mock snack'), findsNothing);
+        expect(harness.desktop.patches, isEmpty);
+        expect((await harness.localStore.load()).outbox, isEmpty);
+      });
     });
 
     testWidgets('unpairing asks first, tells the desktop and erases the copy', (tester) async {

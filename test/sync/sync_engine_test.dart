@@ -50,7 +50,8 @@ void main() {
       expect(engine.state.document(SyncDomain.settings)!['accountName'], 'Mock Household');
       expect(engine.state.document(SyncDomain.calculator), isNull);
       expect(engine.state.lastSyncedAt, fixedNow);
-      expect(states.map((s) => s.phase), containsAllInOrder([SyncPhase.syncing, SyncPhase.idle]));
+      expect(states.map((s) => s.busy), containsAllInOrder([true, false]));
+      expect(engine.state.busy, isFalse);
       expect(writes(), isEmpty);
 
       final saved = await store.load();
@@ -83,6 +84,21 @@ void main() {
       desktop.reachable = true;
       await engine.sync();
       expect(engine.state.phase, SyncPhase.idle);
+    });
+
+    test('a retry while offline keeps saying offline until the desktop answers', () async {
+      final states = <SyncState>[];
+      final engine = await engineFor(states: states);
+      await engine.sync();
+      desktop.reachable = false;
+      await engine.sync();
+      states.clear();
+
+      await engine.sync();
+
+      expect(states.map((s) => s.phase).toSet(), {SyncPhase.offline});
+      expect(states.first.busy, isTrue);
+      expect(states.last.busy, isFalse);
     });
 
     test('a device the desktop removed stops syncing and keeps its copy', () async {
@@ -221,6 +237,7 @@ void main() {
 
       await engine.sync();
       expect(engine.state.phase, SyncPhase.idle);
+      expect(engine.state.issue, isNull, reason: 'A failure that went away is not reported as a refused change.');
       expect(engine.state.pendingCount, 0);
       expect(desktop.expenses(2026, 12).map((e) => e['description']), contains('Mock lunch'));
     });
@@ -253,6 +270,223 @@ void main() {
       expect(viewOnly.state.pendingCount, 0);
       expect(viewOnly.state.issue!.code, 'read_only_device');
       expect(viewOnly.state.document(SyncDomain.expenseTracker), desktop.data[SyncDomain.expenseTracker]);
+    });
+  });
+
+  group('the desktop changed while edits waited', () {
+    final snack = ExpenseDraft(
+      date: DateTime(2026, 12, 12),
+      amount: 3.5,
+      description: 'Mock snack',
+      category: 'DINING_OUT',
+      expenseType: 'WANT',
+    );
+
+    /// Cashflow as the desktop holds it after its user added an expense there.
+    JsonMap editedOnDesktop() {
+      final document = cashflowDocument();
+      final december = ((document['years'] as List).single as Map)['months'] as List;
+      ((december.last as Map)['expenses'] as List).add({
+        'id': 'exp-desktop',
+        'type': 'expense',
+        'date': '2026-12-12',
+        'amount': 60.0,
+        'description': 'Mock desktop entry',
+        'category': 'UTILITIES',
+        'expenseType': 'NEED',
+        'isRecurring': false,
+      });
+      return document;
+    }
+
+    /// Two edits made offline, then the desktop's cashflow changes before the device is back.
+    Future<SyncEngine> held() async {
+      final engine = await engineFor();
+      await engine.sync();
+      desktop.reachable = false;
+      await engine.addExpense(draft);
+      await engine.deleteExpense('exp-groceries');
+      await engine.sync();
+      desktop
+        ..write(SyncDomain.expenseTracker, editedOnDesktop())
+        ..write(SyncDomain.settings, settingsDocument(privacyMode: true))
+        ..reachable = true
+        ..calls.clear();
+      await engine.sync();
+      return engine;
+    }
+
+    List<Object?> shown(SyncEngine engine) =>
+        _descriptions(engine.state.document(SyncDomain.expenseTracker)!, 2026, 12);
+    Iterable<Object?> onDesktop() => desktop.expenses(2026, 12).map((e) => e['description']);
+
+    test('nothing is sent; the edits stay on the device and the other domains still follow the desktop', () async {
+      final engine = await held();
+
+      expect(engine.state.phase, SyncPhase.held);
+      expect(engine.state.pendingCount, 2);
+      expect(engine.state.heldCount, 2);
+      expect(desktop.calls, ['GET /sync/status', 'GET /state/settings']);
+      expect(engine.state.document(SyncDomain.settings)!['privacyMode'], isTrue);
+      expect(shown(engine), contains('Mock lunch'));
+      expect(shown(engine), isNot(contains('Mock groceries')));
+      expect(shown(engine), isNot(contains('Mock desktop entry')));
+      expect(onDesktop(), containsAll(['Mock groceries', 'Mock desktop entry']));
+
+      await engine.sync();
+      expect(engine.state.phase, SyncPhase.held);
+      expect(writes(), isEmpty);
+    });
+
+    test('the question survives a restart and more edits can be made meanwhile', () async {
+      await held();
+      final restarted = await engineFor();
+      expect(restarted.state.pendingCount, 2);
+
+      await restarted.addExpense(snack);
+      await restarted.sync();
+
+      expect(restarted.state.phase, SyncPhase.held);
+      expect(restarted.state.heldCount, 3);
+      expect(writes(), isEmpty);
+    });
+
+    test('send: the edits are merged into what the desktop holds now', () async {
+      final engine = await held();
+
+      await engine.resolveHeld(send: true);
+
+      expect(writes(), ['PATCH /state/expenseTracker', 'PATCH /state/expenseTracker']);
+      expect(engine.state.phase, SyncPhase.idle);
+      expect(engine.state.pendingCount, 0);
+      expect(onDesktop(), containsAll(['Mock lunch', 'Mock desktop entry']));
+      expect(onDesktop(), isNot(contains('Mock groceries')));
+      expect(engine.state.document(SyncDomain.expenseTracker), desktop.data[SyncDomain.expenseTracker]);
+    });
+
+    test('discard: the edits are dropped and the desktop copy is read again', () async {
+      final engine = await held();
+
+      await engine.resolveHeld(send: false);
+
+      expect(writes(), isEmpty);
+      expect(engine.state.phase, SyncPhase.idle);
+      expect(engine.state.pendingCount, 0);
+      expect(engine.state.document(SyncDomain.expenseTracker), desktop.data[SyncDomain.expenseTracker]);
+      expect((await store.load()).outbox, isEmpty);
+    });
+
+    test('send while the desktop is out of reach again sends once it answers', () async {
+      final engine = await held();
+      desktop.reachable = false;
+
+      await engine.resolveHeld(send: true);
+      expect(engine.state.phase, SyncPhase.offline);
+      expect(engine.state.pendingCount, 2);
+
+      desktop.reachable = true;
+      await engine.sync();
+      expect(engine.state.phase, SyncPhase.idle);
+      expect(onDesktop(), contains('Mock lunch'));
+    });
+
+    test('an approval covers what the desktop held then, not a later change', () async {
+      final engine = await held();
+      desktop.failNextWrite = const ApiException('internal_error', 'Mock failure', status: 500);
+      await engine.resolveHeld(send: true);
+      expect(engine.state.phase, SyncPhase.failed);
+      desktop.write(SyncDomain.expenseTracker, cashflowDocument());
+
+      await engine.sync();
+
+      expect(engine.state.phase, SyncPhase.held);
+      expect(desktop.patches, isEmpty);
+    });
+
+    test('edits made on the revision the desktop still holds are sent without asking', () async {
+      final engine = await engineFor();
+      await engine.sync();
+      desktop.reachable = false;
+      await engine.addExpense(draft);
+      await engine.addExpense(snack);
+      await engine.sync();
+      desktop
+        ..write(SyncDomain.netWorth, netWorthDocument())
+        ..reachable = true;
+
+      await engine.sync();
+
+      expect(engine.state.phase, SyncPhase.idle);
+      expect(onDesktop(), containsAll(['Mock lunch', 'Mock snack']));
+    });
+
+    test('a queue interrupted halfway goes on from the revision this device wrote', () async {
+      final engine = await engineFor();
+      await engine.sync();
+      desktop.reachable = false;
+      await engine.addExpense(draft);
+      await engine.addExpense(snack);
+      await engine.sync();
+      desktop.reachable = true;
+      final api = _FailsOnWrite(desktop, desktop.issuePairing(), failAt: 2);
+      final interrupted = SyncEngine(api: api, store: store, canEdit: true, now: () => fixedNow);
+      await interrupted.start();
+      await interrupted.sync();
+      expect(interrupted.state.phase, SyncPhase.offline);
+      expect(interrupted.state.pendingCount, 1);
+
+      final restarted = await engineFor();
+      await restarted.sync();
+
+      expect(restarted.state.phase, SyncPhase.idle);
+      expect(onDesktop(), containsAll(['Mock lunch', 'Mock snack']));
+    });
+
+    test('a write by someone else between the status and an edit keeps the rest of the queue back', () async {
+      final engine = await engineFor();
+      await engine.sync();
+      desktop.reachable = false;
+      await engine.addExpense(draft);
+      await engine.addExpense(snack);
+      await engine.sync();
+      desktop.reachable = true;
+      final api = _DesktopWritesAfterStatus(desktop, desktop.issuePairing(), editedOnDesktop());
+      final raced = SyncEngine(api: api, store: store, canEdit: true, now: () => fixedNow);
+      await raced.start();
+
+      await raced.sync();
+
+      expect(raced.state.phase, SyncPhase.held);
+      expect(raced.state.heldCount, 1);
+      expect(desktop.patches, hasLength(1));
+      expect(onDesktop(), containsAll(['Mock lunch', 'Mock desktop entry']));
+      expect(onDesktop(), isNot(contains('Mock snack')));
+    });
+
+    test('an expense added here is marked as waiting until the desktop has it', () async {
+      final engine = await engineFor();
+      await engine.sync();
+      desktop.reachable = false;
+      await engine.addExpense(draft);
+      await engine.sync();
+
+      final id = engine.state.pendingExpenseIds.single;
+      expect(id, startsWith('mob-'));
+
+      desktop.reachable = true;
+      await engine.sync();
+      expect(engine.state.pendingExpenseIds, isEmpty);
+      expect(desktop.expenses(2026, 12).map((e) => e['id']), contains(id));
+    });
+
+    test('a view-only device has nothing to send, so it is never asked', () async {
+      await held();
+      final viewOnly = await engineFor(access: DeviceAccess.read);
+      await viewOnly.sync();
+
+      expect(viewOnly.state.phase, SyncPhase.idle);
+      expect(viewOnly.state.pendingCount, 0);
+      expect(writes(), isEmpty);
     });
   });
 
@@ -385,5 +619,35 @@ class _StateInstanceMismatch extends FakeDesktopApi {
   Future<DomainState> state(SyncDomain domain) async {
     final state = await super.state(domain);
     return DomainState(instanceId: 'instance-replaced', revision: state.revision, data: state.data);
+  }
+}
+
+/// A desktop that stops answering at the [failAt]th write.
+class _FailsOnWrite extends FakeDesktopApi {
+  _FailsOnWrite(super.desktop, super.pairing, {required this.failAt});
+
+  final int failAt;
+  int _writes = 0;
+
+  @override
+  Future<WriteResult> patchState(SyncDomain domain, Changeset changeset) {
+    if (++_writes == failAt) throw const ApiException('network', 'unreachable');
+    return super.patchState(domain, changeset);
+  }
+}
+
+/// A desktop whose user saves [document] right after this device read the status.
+class _DesktopWritesAfterStatus extends FakeDesktopApi {
+  _DesktopWritesAfterStatus(super.desktop, super.pairing, this.document);
+
+  final JsonMap document;
+  bool _written = false;
+
+  @override
+  Future<SyncStatus> syncStatus() async {
+    final status = await super.syncStatus();
+    if (!_written) desktop.write(SyncDomain.expenseTracker, document);
+    _written = true;
+    return status;
   }
 }

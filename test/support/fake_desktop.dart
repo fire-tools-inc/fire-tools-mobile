@@ -388,8 +388,9 @@ class FakeDesktopApi implements DesktopApi {
   }
 
   @override
-  Future<void> patchState(SyncDomain domain, Changeset changeset) async {
+  Future<WriteResult> patchState(SyncDomain domain, Changeset changeset) async {
     _enter('PATCH /state/${domain.wireName}', write: true);
+    final previousRevision = desktop.revisions[domain]!;
     desktop.patches.add(_copy(changeset));
     final document = _copy(
       desktop.data[domain] ?? {'years': <dynamic>[], 'currency': 'EUR', 'globalBudgets': <dynamic>[]},
@@ -426,6 +427,7 @@ class FakeDesktopApi implements DesktopApi {
         ..add(entity);
     }
     desktop.write(domain, document);
+    return WriteResult(revision: desktop.revisions[domain]!, previousRevision: previousRevision);
   }
 
   @override

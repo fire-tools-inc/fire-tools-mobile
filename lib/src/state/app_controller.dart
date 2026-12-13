@@ -180,5 +180,8 @@ class AppController extends Notifier<AppState> {
 
   Future<void> resolveConflict({required bool keepDesktop}) async => _engine?.resolveConflict(keepDesktop: keepDesktop);
 
+  /// Sends the edits held back because the desktop changed, or discards them.
+  Future<void> resolveHeld({required bool send}) async => _engine?.resolveHeld(send: send);
+
   void dismissIssue() => _engine?.dismissIssue();
 }

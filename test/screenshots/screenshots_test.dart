@@ -6,11 +6,13 @@
 import 'dart:io';
 
 import 'package:fire_tools_mobile/src/pairing/pairing.dart';
+import 'package:fire_tools_mobile/src/sync/sync_domain.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
+import '../support/fake_desktop.dart';
 
 Future<void> _loadFonts() async {
   final directory = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
@@ -62,6 +64,27 @@ void main() {
     await capture(tester, 'allocation');
     await open(tester, 'Settings');
     await capture(tester, 'settings');
+  }, skip: skip != null);
+
+  testWidgets('an edit made offline held back', (tester) async {
+    await tester.runAsync(_loadFonts);
+    final harness = AppHarness();
+    await harness.pairAs(DeviceAccess.full);
+    await harness.pump(tester);
+    harness.desktop.reachable = false;
+    await harness.poll(tester);
+    await open(tester, 'Cashflow');
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('expense-amount')), '7');
+    await tester.enterText(find.byKey(const Key('expense-description')), 'Mock snack');
+    await tester.tap(find.byKey(const Key('expense-save')));
+    await tester.pumpAndSettle();
+    harness.desktop
+      ..write(SyncDomain.expenseTracker, cashflowDocument())
+      ..reachable = true;
+    await harness.poll(tester);
+    await capture(tester, 'held');
   }, skip: skip != null);
 
   testWidgets('a different desktop database', (tester) async {

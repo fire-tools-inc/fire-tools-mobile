@@ -32,7 +32,7 @@ The desktop serves a device API on its private-network listener, described by th
 | `GET /api/v1/device` | The desktop's current addresses. |
 | `GET /api/v1/sync/status` | Database id and one revision per domain. |
 | `GET /api/v1/state/{domain}` | The whole document of a domain. |
-| `PATCH /api/v1/state/{domain}` | Merge a changeset (add or delete an expense). |
+| `PATCH /api/v1/state/{domain}` | Merge a changeset (add or delete an expense). The answer carries the revision after the write and the one just before it. |
 | `PUT /api/v1/state/{domain}` | Replace a domain ("this device first"). |
 | `POST /api/v1/device/backups` | Ask the desktop to back up its database. |
 | `DELETE /api/v1/device` | Remove this device's pairing. |
@@ -75,16 +75,45 @@ One sync run (`SyncEngine.sync`):
 
 1. Read the status. If the database id differs from the one the copy came from and the device holds data or
    queued edits, stop and ask the user (see below). If the device holds nothing, adopt the new id.
-2. Send queued edits in order as `PATCH`. An edit the desktop refuses (400, 409, 413) is dropped and
-   reported. A network or server failure keeps the queue and ends the run.
-3. Read every domain whose revision differs from the saved one and save the copy.
+2. Send queued edits in order as `PATCH`, but only for a domain the desktop did not change since this device
+   last read or wrote it (see below). An edit the desktop refuses (400, 409, 413) is dropped and reported. A
+   network or server failure keeps the queue and ends the run.
+3. Read every domain whose revision differs from the saved one and save the copy. A domain whose edits are
+   held is not read, so the edits stay on screen.
 
 Edits are applied to the local copy at once and stored in a persisted queue, so they survive a restart.
 Entity ids are generated on the device (`mob-` plus 16 hex digits), which makes a resent edit harmless: an
 upsert with the same id writes the same row.
 
 Sync runs while the app is in the foreground, every five seconds, and on demand. There is no background
-sync.
+sync: edits made offline go up the next time the app is open and the desktop answers.
+
+### Edits made offline
+
+Queued edits are sent by themselves only when nothing changed on the desktop while they waited. The check
+is per domain, on revisions:
+
+- `DomainCache.baseRevision` is the last desktop revision this device read (`GET /state`) or wrote (the
+  `revision` in the answer to its own `PATCH`). Queued edits build on it.
+- Before each `PATCH` the engine compares it with the revision in `GET /sync/status`. Equal: the edit is
+  sent. Different: every queued edit of that domain is held, and the run ends in the `held` phase after the
+  other domains were read.
+- The desktop has no conditional write, so a write can still land between the status and the `PATCH`. The
+  answer's `previousRevision` shows it: when it is not the base, the edits still queued for that domain are
+  held instead of following.
+
+`SyncEngine.resolveHeld` settles it:
+
+- **Send**: the base becomes the revision the desktop holds now and the queue is sent as `PATCH`. A
+  changeset is a merge by id, so the desktop keeps its own changes. If the desktop changes again before the
+  queue is through, the app asks again.
+- **Discard**: the held edits are dropped and the domain is read again.
+
+New edits can be made while the question is open; they join the held queue. A base revision that is not
+known (nothing was read yet) holds nothing back.
+
+An edit whose answer was lost on the way (sent, applied, no reply) looks like a change on the desktop at the
+next run and is held. Both choices are safe: sending writes the same row again, discarding reads it back.
 
 ### A different database
 
@@ -98,10 +127,14 @@ The copy and the desktop are never merged. `SyncEngine.resolveConflict`:
 
 | State | Cause | What happens |
 | --- | --- | --- |
-| offline | No route, timeout | Saved copy shown, queue kept, next poll retries. |
+| offline | No route, timeout | Saved copy shown, edits allowed and queued, next poll retries. |
+| held | The desktop changed a domain that has queued edits | Those edits wait for the user; everything else keeps syncing. |
 | revoked | `401 unauthorized` | Sync stops. The user pairs again (keeping the copy) or erases. |
 | conflict | Database id changed | Sync stops until the user picks a copy. |
 | failed | Anything else | Reported in the banner, next poll retries. |
+
+The phase is how the last run ended and stays while the next one is in progress (`SyncState.busy`), so the
+banner does not flicker on every retry.
 
 ## Storage and security
 

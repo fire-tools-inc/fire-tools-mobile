@@ -142,6 +142,14 @@ Changeset deleteExpenseChangeset(String id) => {
   },
 };
 
+/// Ids of the expenses a changeset adds or changes.
+Iterable<String> upsertedExpenseIds(Changeset changeset) sync* {
+  final upsert = changeset['upsert'];
+  for (final item in rawMaps(upsert is Map ? upsert['expenses'] : null)) {
+    if (item['id'] case final String id) yield id;
+  }
+}
+
 /// Returns the cashflow document with [entity] added to its month, creating the
 /// year and month when they do not exist yet. Shown until the desktop confirms.
 JsonMap withExpense(

@@ -33,6 +33,9 @@ contract test against the real desktop server and for regenerating screenshots.
 - `DesktopAddress.parse` is the single place that decides which addresses are allowed. Plain HTTP must stay
   limited to literal private addresses.
 - "This device first" must call the desktop backup and get `201` before any `PUT`.
+- Queued edits are sent without asking only while the desktop's revision of the domain equals
+  `DomainCache.baseRevision`. Do not send past that check or reset the base without the user's choice
+  (`SyncEngine.resolveHeld`).
 
 ## Rules
 

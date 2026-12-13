@@ -8,10 +8,14 @@ import 'sync_domain.dart';
 
 /// The copy of one domain kept on this device.
 class DomainCache {
-  DomainCache({this.revision, this.data});
+  DomainCache({this.revision, int? baseRevision, this.data}) : baseRevision = baseRevision ?? revision;
 
   /// Desktop revision [data] was read at; null forces a fresh read.
   int? revision;
+
+  /// Last desktop revision this device read or wrote, which the edits waiting
+  /// in the outbox build on. Null when it is not known.
+  int? baseRevision;
   JsonMap? data;
 }
 
@@ -65,6 +69,7 @@ class LocalSnapshot {
         if (entry is! Map) continue;
         domains[domain] = DomainCache(
           revision: entry['revision'] is int ? entry['revision'] as int : null,
+          baseRevision: entry['baseRevision'] is int ? entry['baseRevision'] as int : null,
           data: entry['data'] is Map ? Map<String, dynamic>.from(entry['data'] as Map) : null,
         );
       }
@@ -82,7 +87,11 @@ class LocalSnapshot {
     'instanceId': instanceId,
     'domains': {
       for (final entry in domains.entries)
-        entry.key.wireName: {'revision': entry.value.revision, 'data': entry.value.data},
+        entry.key.wireName: {
+          'revision': entry.value.revision,
+          'baseRevision': entry.value.baseRevision,
+          'data': entry.value.data,
+        },
     },
     'outbox': [for (final change in outbox) change.toJson()],
     'lastSyncedAt': lastSyncedAt?.toUtc().toIso8601String(),

@@ -50,7 +50,7 @@ CI runs exactly these on every pull request.
 | `test/api` | Requests and error mapping of the HTTP client, with a fake transport. |
 | `test/sync` | Changesets, the local copy, the sync engine against an in-memory desktop. |
 | `test/model` | Net worth, cashflow, allocation, depreciation, categories. |
-| `test/ui` | The whole app with an in-memory desktop: pairing, screens, edits, offline, conflict, revoked, languages. |
+| `test/ui` | The whole app with an in-memory desktop: pairing, screens, edits, offline, held edits, conflict, revoked, languages. |
 | `test/contract` | The client and the engine against the real desktop server. Skipped unless a desktop is running. |
 | `test/screenshots` | Renders the README screenshots. Skipped unless asked for. |
 
