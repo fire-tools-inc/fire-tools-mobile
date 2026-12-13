@@ -68,8 +68,9 @@ phone a copy that follows the desktop, without moving your data to somebody else
    remove a device from the desktop at any time.
 3. The phone copies the five data areas (settings, FIRE calculator, asset allocation, cashflow, net worth)
    and asks the desktop for changes every few seconds while the app is open.
-4. Without the desktop, the app shows the saved copy. Edits wait in a queue and are sent when the desktop is
-   reachable again.
+4. Without the desktop, the app shows the saved copy and you keep working. Edits wait in a queue and are
+   sent when the desktop is reachable again, as long as its data did not change in the meantime. If it did,
+   nothing is sent until you choose: send your edits on top of the desktop's changes, or discard them.
 5. If the desktop database is a different one than the copy came from, nothing is merged. You choose:
    desktop first (the copy on the phone is replaced) or this device first (the desktop backs up its database,
    then takes the phone's data).
@@ -85,7 +86,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 | **Cashflow** | Expenses and income by month, with your categories and renames from the desktop. Add or delete an expense with full access. |
 | **Net worth** | Assets, cash, pensions, debts and unpaid taxes by month, computed as on the desktop. |
 | **Allocation** | Portfolio total, split by asset class, holdings. |
-| **Offline** | Reads the saved copy. Queues edits and sends them in order later. |
+| **Offline** | Reads the saved copy. Queues edits, marks them as waiting and sends them in order later. Asks first when the desktop's data changed while they waited. |
 | **Privacy** | Follows the desktop's privacy mode and number format. No analytics, no third-party services. |
 | **Languages** | English, Italian, French, German, Spanish. |
 
