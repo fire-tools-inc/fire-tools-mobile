@@ -79,9 +79,10 @@ class _CashflowPageState extends ConsumerState<CashflowPage> {
 
     Widget tile(CashflowEntry entry, {required bool expense}) {
       final label = expense ? categoryName(categories, entry.label) : incomeSourceLabel(l10n, entry.label);
+      final waiting = expense && app.sync.pendingExpenseIds.contains(entry.id);
       return ListTile(
         title: Text(entry.description.isEmpty ? label : entry.description),
-        subtitle: Text('${entry.date} · $label'),
+        subtitle: Text([entry.date, label, if (waiting) l10n.cashflowWaiting].join(' · ')),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

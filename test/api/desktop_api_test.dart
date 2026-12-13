@@ -103,6 +103,9 @@ ResponseBody _error(int status, String code, [Object? details]) => _json(status,
   'error': {'code': code, 'message': 'Mock message for $code', 'details': ?details},
 });
 
+/// What the desktop answers to a write.
+const _written = {'domain': 'expenseTracker', 'revision': 8, 'previousRevision': 7, 'initialized': true};
+
 void main() {
   final desktop = DesktopAddress.parse('http://192.168.1.20:47821');
   final tailnet = DesktopAddress.parse('http://100.101.102.103:47821');
@@ -169,12 +172,14 @@ void main() {
     const lanHost = '192.168.1.20:47821';
     const tailnetHost = '100.101.102.103:47821';
     _Transport statusTransport() => _Transport(
-      (_) => _json(200, {
-        'instanceId': 'instance-a',
-        'domains': {
-          for (final domain in SyncDomain.values) domain.wireName: {'revision': 1, 'initialized': true},
-        },
-      }),
+      (request) => request.method == 'PATCH'
+          ? _json(200, _written)
+          : _json(200, {
+              'instanceId': 'instance-a',
+              'domains': {
+                for (final domain in SyncDomain.values) domain.wireName: {'revision': 1, 'initialized': true},
+              },
+            }),
     );
     Matcher unreachable() => throwsA(isA<ApiException>().having((e) => e.isUnreachable, 'isUnreachable', isTrue));
 
@@ -377,14 +382,16 @@ void main() {
 
     test('patches, replaces and unpairs with the right method and path', () async {
       final transport = _Transport(
-        (request) => request.method == 'DELETE' ? ResponseBody.fromString('', 204) : _json(200, {}),
+        (request) => request.method == 'DELETE' ? ResponseBody.fromString('', 204) : _json(200, _written),
       );
       final client = api(transport);
-      await client.patchState(SyncDomain.expenseTracker, {
+      final written = await client.patchState(SyncDomain.expenseTracker, {
         'delete': {
           'expenses': ['exp-1'],
         },
       });
+      expect(written.revision, 8);
+      expect(written.previousRevision, 7);
       await client.replaceState(SyncDomain.calculator, {'initialize': true});
       await client.unpair();
 
@@ -398,6 +405,14 @@ void main() {
           'expenses': ['exp-1'],
         },
       });
+    });
+
+    test('refuses the answer to a patch that does not say which revision it replaced', () async {
+      final transport = _Transport((_) => _json(200, {'domain': 'expenseTracker', 'revision': 8, 'initialized': true}));
+      await expectLater(
+        api(transport).patchState(SyncDomain.expenseTracker, {}),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'invalid_response')),
+      );
     });
 
     test('a backup counts only when the desktop answers 201', () async {

@@ -53,6 +53,27 @@
       }
     }
   },
+  "statusHeld": "{count, plural, =1{1 change was not sent: the desktop's data changed in the meantime.} other{{count} changes were not sent: the desktop's data changed in the meantime.}}",
+  "@statusHeld": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "heldReview": "Review",
+  "heldTitle": "Send the changes made on this device?",
+  "heldBody": "{count, plural, =1{The data on the desktop changed after this device last synced, so 1 change made here is waiting. Sending adds it to what the desktop holds now. Discarding removes it from this device.} other{The data on the desktop changed after this device last synced, so {count} changes made here are waiting. Sending adds them to what the desktop holds now. Discarding removes them from this device.}}",
+  "@heldBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "heldSend": "Send",
+  "heldDiscard": "Discard",
+  "heldLater": "Not now",
   "statusViewOnly": "View only",
   "statusSyncFailed": "Syncing failed: {message}",
   "@statusSyncFailed": {

@@ -48,7 +48,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 visualDensity: VisualDensity.compact,
               ),
             ),
-          if (app.sync.phase == SyncPhase.syncing)
+          if (app.sync.busy)
             const Padding(
               padding: EdgeInsets.only(right: 16),
               child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -118,17 +118,57 @@ class StatusBanner extends ConsumerWidget {
         ),
       );
     }
-    if (sync.pendingCount > 0) {
+    if (sync.heldCount > 0) {
+      rows.add(
+        _BannerRow(
+          icon: Icons.sync_problem,
+          color: scheme.tertiaryContainer,
+          onColor: scheme.onTertiaryContainer,
+          text: l10n.statusHeld(sync.heldCount),
+          actionLabel: l10n.heldReview,
+          onAction: () => _reviewHeld(context, controller, sync.heldCount),
+        ),
+      );
+    }
+    final waiting = sync.pendingCount - sync.heldCount;
+    if (waiting > 0) {
       rows.add(
         _BannerRow(
           icon: Icons.schedule_send,
           color: scheme.secondaryContainer,
           onColor: scheme.onSecondaryContainer,
-          text: l10n.statusPending(sync.pendingCount),
+          text: l10n.statusPending(waiting),
         ),
       );
     }
     return Column(mainAxisSize: MainAxisSize.min, children: rows);
+  }
+
+  /// Asks whether the edits held back are sent on top of the desktop's changes or discarded.
+  Future<void> _reviewHeld(BuildContext context, AppController controller, int count) async {
+    final l10n = AppLocalizations.of(context);
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.heldTitle),
+        content: Text(l10n.heldBody(count)),
+        actionsOverflowButtonSpacing: 4,
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.heldLater)),
+          OutlinedButton(
+            key: const Key('held-discard'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.heldDiscard),
+          ),
+          FilledButton(
+            key: const Key('held-send'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.heldSend),
+          ),
+        ],
+      ),
+    );
+    if (send != null) await controller.resolveHeld(send: send);
   }
 }
 

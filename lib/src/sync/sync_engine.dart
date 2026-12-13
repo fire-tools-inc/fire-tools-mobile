@@ -6,13 +6,18 @@ import 'changeset.dart';
 import 'local_store.dart';
 import 'sync_domain.dart';
 
+/// How the last sync run ended. It stays while the next run is in progress
+/// ([SyncState.busy]), so a retry does not hide what the user was told.
 enum SyncPhase {
   /// The copy on this device matches the last answer from the desktop.
   idle,
-  syncing,
 
   /// The desktop cannot be reached; the saved copy is shown and edits wait.
   offline,
+
+  /// The desktop's data changed since this device last read it, so edits made
+  /// here were not sent; the user sends them anyway or discards them.
+  held,
 
   /// This device holds data from another desktop database; the user picks which copy to keep.
   conflict,
@@ -35,15 +40,27 @@ class SyncState {
     required this.phase,
     required this.documents,
     required this.pendingCount,
+    this.busy = false,
+    this.heldCount = 0,
+    this.pendingExpenseIds = const {},
     this.lastSyncedAt,
     this.issue,
   });
 
   final SyncPhase phase;
+
+  /// A sync run is in progress.
+  final bool busy;
   final Map<SyncDomain, JsonMap?> documents;
 
   /// Edits made here that the desktop has not confirmed yet.
   final int pendingCount;
+
+  /// How many of them wait for the user's decision in [SyncPhase.held].
+  final int heldCount;
+
+  /// Expenses added here that the desktop has not confirmed yet.
+  final Set<String> pendingExpenseIds;
   final DateTime? lastSyncedAt;
   final SyncIssue? issue;
 
@@ -61,8 +78,10 @@ class EditNotAllowed implements Exception {
 ///
 /// The desktop is the source of truth. Edits are applied to the local copy
 /// right away, queued, and sent in order; the copy is then read again from the
-/// desktop. Two different histories are never merged: when the device holds
-/// data from another desktop database, the user chooses which copy to keep.
+/// desktop. Queued edits are sent by themselves only while the desktop still
+/// holds the revision they were made on; otherwise the user decides. Two
+/// different histories are never merged: when the device holds data from
+/// another desktop database, the user chooses which copy to keep.
 class SyncEngine {
   SyncEngine({required this._api, required this._store, required this._canEdit, this.onState, DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -77,12 +96,22 @@ class SyncEngine {
   SyncPhase _phase = SyncPhase.idle;
   SyncIssue? _issue;
   Future<void>? _running;
+  bool _busy = false;
   bool _disposed = false;
+
+  /// Domains whose queued edits wait for the user's decision.
+  Set<SyncDomain> _held = const {};
+
+  /// The user chose to send held edits on top of the desktop's changes; used by the next run.
+  bool _sendHeld = false;
 
   SyncState get state => SyncState(
     phase: _phase,
+    busy: _busy,
     documents: {for (final entry in _snapshot.domains.entries) entry.key: entry.value.data},
     pendingCount: _snapshot.outbox.length,
+    heldCount: _phase == SyncPhase.held ? _snapshot.outbox.where((change) => _held.contains(change.domain)).length : 0,
+    pendingExpenseIds: {for (final change in _snapshot.outbox) ...upsertedExpenseIds(change.changeset)},
     lastSyncedAt: _snapshot.lastSyncedAt,
     issue: _issue,
   );
@@ -145,6 +174,28 @@ class SyncEngine {
     if (_phase == SyncPhase.idle) await sync();
   }
 
+  /// Settles a [SyncPhase.held].
+  ///
+  /// Sending merges the held edits into what the desktop holds now. Discarding
+  /// drops them and reads the desktop's data again.
+  Future<void> resolveHeld({required bool send}) async {
+    await _running;
+    if (_phase != SyncPhase.held) return;
+    if (send) {
+      _sendHeld = true;
+    } else {
+      _snapshot.outbox.removeWhere((change) => _held.contains(change.domain));
+      for (final domain in _held) {
+        _snapshot.domains[domain]!.revision = null;
+      }
+      await _store.save(_snapshot);
+      log.info('sync', 'Edits made on this device were discarded: the desktop changed in the meantime.');
+      _held = const {};
+      _setPhase(SyncPhase.idle);
+    }
+    return sync();
+  }
+
   void _requireEditing() {
     if (!_canEdit || _phase == SyncPhase.revoked || _phase == SyncPhase.conflict) throw const EditNotAllowed();
   }
@@ -158,12 +209,15 @@ class SyncEngine {
 
   Future<void> _synchronize() async {
     if (_phase == SyncPhase.revoked || _phase == SyncPhase.conflict) return;
-    _setPhase(SyncPhase.syncing);
+    final failure = _phase == SyncPhase.failed ? _issue : null;
+    final sendHeld = _sendHeld;
 
     final status = await _api.syncStatus();
+    _sendHeld = false;
     if (_snapshot.instanceId != status.instanceId) {
       if (_snapshot.instanceId != null && (_snapshot.hasData || _snapshot.outbox.isNotEmpty)) {
         log.warning('sync', 'The desktop database changed; waiting for the user to pick a copy.');
+        _held = const {};
         _setPhase(SyncPhase.conflict);
         return;
       }
@@ -171,16 +225,23 @@ class SyncEngine {
       _forgetRevisions();
     }
 
-    await _sendPending();
+    _held = await _sendPending(status, sendHeld: sendHeld);
     await _readChanged(status);
     _snapshot.lastSyncedAt = _now();
     await _store.save(_snapshot);
-    _setPhase(SyncPhase.idle);
+    if (identical(_issue, failure)) _issue = null;
+    _setPhase(_held.isEmpty ? SyncPhase.idle : SyncPhase.held);
   }
 
-  Future<void> _sendPending() async {
-    while (_snapshot.outbox.isNotEmpty) {
-      final change = _snapshot.outbox.first;
+  /// Sends the queued edits in order and returns the domains whose edits were
+  /// held back because the desktop no longer holds the revision they build on.
+  Future<Set<SyncDomain>> _sendPending(SyncStatus status, {required bool sendHeld}) async {
+    final remote = {for (final entry in status.domains.entries) entry.key: entry.value.revision};
+    final held = <SyncDomain>{};
+    var next = 0;
+    while (next < _snapshot.outbox.length) {
+      final change = _snapshot.outbox[next];
+      final cache = _snapshot.domains[change.domain]!;
       var dropAll = !_canEdit;
       if (dropAll) {
         _issue = const SyncIssue(
@@ -188,8 +249,24 @@ class SyncEngine {
           'This device is paired as view only, so the change was not saved.',
         );
       } else {
+        final base = cache.baseRevision;
+        if (base != null && base != remote[change.domain]) {
+          if (!sendHeld) {
+            if (held.add(change.domain)) {
+              log.warning('sync', 'The desktop changed ${change.domain.wireName}; edits made here wait for the user.');
+            }
+            next += 1;
+            continue;
+          }
+          cache.baseRevision = remote[change.domain];
+        }
         try {
-          await _api.patchState(change.domain, change.changeset);
+          final written = await _api.patchState(change.domain, change.changeset);
+          remote[change.domain] = written.revision;
+          // A write by someone else between the status and this one keeps the rest of the queue back.
+          if (cache.baseRevision == null || written.previousRevision == cache.baseRevision) {
+            cache.baseRevision = written.revision;
+          }
         } on ApiException catch (error) {
           if (!error.isRejectedChange && !error.isReadOnlyDevice) rethrow;
           log.warning('sync', 'The desktop refused a change: $error');
@@ -200,16 +277,20 @@ class SyncEngine {
       if (dropAll) {
         _snapshot.outbox.clear();
         _forgetRevisions();
+        held.clear();
       } else {
-        _snapshot.outbox.removeAt(0);
-        _snapshot.domains[change.domain]!.revision = null;
+        _snapshot.outbox.removeAt(next);
+        cache.revision = null;
       }
       await _store.save(_snapshot);
     }
+    return held;
   }
 
   Future<void> _readChanged(SyncStatus status) async {
     for (final domain in SyncDomain.values) {
+      // Reading would erase the held edits from the copy on screen.
+      if (_held.contains(domain)) continue;
       final cache = _snapshot.domains[domain]!;
       if (cache.revision != null && cache.revision == status.domains[domain]?.revision) continue;
       final remote = await _api.state(domain);
@@ -218,12 +299,12 @@ class SyncEngine {
       }
       cache
         ..revision = remote.revision
+        ..baseRevision = remote.revision
         ..data = remote.data;
     }
   }
 
   Future<void> _replaceDesktop() async {
-    _setPhase(SyncPhase.syncing);
     final status = await _api.syncStatus();
     await _api.createBackup();
     for (final domain in SyncDomain.values) {
@@ -242,13 +323,17 @@ class SyncEngine {
 
   void _forgetRevisions() {
     for (final cache in _snapshot.domains.values) {
-      cache.revision = null;
+      cache
+        ..revision = null
+        ..baseRevision = null;
     }
   }
 
   /// Runs [task] and maps its failure to a phase. [fallback] is the phase to
   /// return to after a failure that leaves the user's decision open.
   Future<void> _guarded(Future<void> Function() task, {SyncPhase? fallback}) async {
+    _busy = true;
+    _emit();
     try {
       await task();
     } on ApiException catch (error) {
@@ -270,6 +355,9 @@ class SyncEngine {
       }());
       _issue = const SyncIssue('unexpected', 'Syncing failed unexpectedly.');
       _setPhase(fallback ?? SyncPhase.failed);
+    } finally {
+      _busy = false;
+      _emit();
     }
   }
 

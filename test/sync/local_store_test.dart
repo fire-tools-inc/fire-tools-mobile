@@ -22,7 +22,7 @@ void main() {
     instanceId: 'instance-a',
     domains: {
       SyncDomain.settings: DomainCache(revision: 4, data: settingsDocument()),
-      SyncDomain.expenseTracker: DomainCache(data: cashflowDocument()),
+      SyncDomain.expenseTracker: DomainCache(baseRevision: 9, data: cashflowDocument()),
     },
     outbox: [
       PendingChange(id: 'mob-1', domain: SyncDomain.expenseTracker, changeset: deleteExpenseChangeset('exp-groceries')),
@@ -45,7 +45,9 @@ void main() {
     expect(loaded.instanceId, 'instance-a');
     expect(loaded.domains[SyncDomain.settings]!.revision, 4);
     expect(loaded.domains[SyncDomain.settings]!.data, settingsDocument());
+    expect(loaded.domains[SyncDomain.settings]!.baseRevision, 4);
     expect(loaded.domains[SyncDomain.expenseTracker]!.revision, isNull);
+    expect(loaded.domains[SyncDomain.expenseTracker]!.baseRevision, 9);
     expect(loaded.domains[SyncDomain.netWorth]!.data, isNull);
     expect(loaded.outbox.single.id, 'mob-1');
     expect(loaded.outbox.single.changeset, deleteExpenseChangeset('exp-groceries'));
@@ -62,6 +64,17 @@ void main() {
     final loaded = await store.load();
     expect(loaded.instanceId, isNull);
     expect(loaded.hasData, isFalse);
+  });
+
+  test('a copy saved before base revisions takes the revision it was read at', () {
+    final loaded = LocalSnapshot.fromJson({
+      'domains': {
+        'expenseTracker': {'revision': 6, 'data': cashflowDocument()},
+        'netWorth': {'revision': null, 'data': netWorthDocument()},
+      },
+    });
+    expect(loaded.domains[SyncDomain.expenseTracker]!.baseRevision, 6);
+    expect(loaded.domains[SyncDomain.netWorth]!.baseRevision, isNull);
   });
 
   test('skips queued edits it cannot understand instead of failing', () async {

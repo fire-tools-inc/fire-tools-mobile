@@ -57,6 +57,18 @@ class DomainState {
   final Map<String, dynamic>? data;
 }
 
+/// What the desktop answers to a write.
+class WriteResult {
+  const WriteResult({required this.revision, required this.previousRevision});
+
+  /// Revision of the domain after this write.
+  final int revision;
+
+  /// Revision just before this write. When it is not the one this device last
+  /// saw, someone else wrote in between.
+  final int previousRevision;
+}
+
 typedef Changeset = Map<String, dynamic>;
 
 /// Calls that need no device token.
@@ -75,7 +87,7 @@ abstract interface class DesktopApi {
   Future<DomainState> state(SyncDomain domain);
 
   /// Merges a changeset into a domain.
-  Future<void> patchState(SyncDomain domain, Changeset changeset);
+  Future<WriteResult> patchState(SyncDomain domain, Changeset changeset);
 
   /// Replaces a domain with a changeset.
   Future<void> replaceState(SyncDomain domain, Changeset changeset);
@@ -310,8 +322,12 @@ class DioDesktopApi implements DesktopApi {
   }
 
   @override
-  Future<void> patchState(SyncDomain domain, Changeset changeset) =>
-      _send('PATCH', '/state/${domain.wireName}', data: changeset);
+  Future<WriteResult> patchState(SyncDomain domain, Changeset changeset) async {
+    final response = await _send('PATCH', '/state/${domain.wireName}', data: changeset);
+    final body = response.data;
+    if (body is! Map || body['revision'] is! int || body['previousRevision'] is! int) throw _invalidResponse;
+    return WriteResult(revision: body['revision'] as int, previousRevision: body['previousRevision'] as int);
+  }
 
   @override
   Future<void> replaceState(SyncDomain domain, Changeset changeset) =>
