@@ -14,8 +14,9 @@ personal finance app. It pairs with the desktop app over your Wi-Fi or your Tail
 of your data on the phone, and syncs through the desktop. There is no cloud account and no server of ours:
 the desktop database stays the source of truth.
 
-> **Status: early (0.1.0).** The app is built and tested against the desktop's device API, but there is no
-> store release yet and it has not been tried on a wide range of phones. It needs a desktop build with
+> **Status: early (0.1.0).** The app is built and tested against the desktop's device API. APKs are on
+> [GitHub Releases](https://github.com/fire-tools-inc/fire-tools-mobile/releases); there is no store release
+> yet and it has not been tried on a wide range of phones. It needs a desktop build with
 > **Settings > Mobile devices**, which is added by [fire-tools-inc/app#388](https://github.com/fire-tools-inc/app/pull/388).
 
 ## Contents
@@ -32,7 +33,9 @@ the desktop database stays the source of truth.
 
 ## Quick start
 
-You need Flutter 3.50 or newer, JDK 17 and the Android SDK (see [docs/development.md](docs/development.md)).
+To just use the app, download the APK from the
+[latest release](https://github.com/fire-tools-inc/fire-tools-mobile/releases/latest) and open it on your
+phone (Android 7.0 or newer). To build it yourself, you need Flutter 3.50 or newer, JDK 17 and the Android SDK (see [docs/development.md](docs/development.md)).
 
 ```bash
 flutter pub get
@@ -52,7 +55,7 @@ flutter build apk --release
 ```
 
 The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Release builds are signed with the
-debug key until the project has a release key, so they are for your own devices only.
+debug key, so they are for your own devices only and cannot be installed over a downloaded release.
 
 ## Why
 
