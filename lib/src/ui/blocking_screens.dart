@@ -106,6 +106,8 @@ class RevokedScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(l10n.revokedBody),
             const SizedBox(height: 24),
+            OutlinedButton(key: const Key('revoked-retry'), onPressed: controller.syncNow, child: Text(l10n.retry)),
+            const SizedBox(height: 12),
             FilledButton(
               key: const Key('revoked-pair-again'),
               onPressed: () => controller.forgetPairing(eraseData: false),

@@ -454,6 +454,23 @@ void main() {
       expect((await harness.localStore.load()).hasData, isTrue);
     });
 
+    testWidgets('a refused device can try again without pairing', (tester) async {
+      final harness = AppHarness();
+      await harness.pairAs(DeviceAccess.full);
+      await harness.pump(tester);
+      final known = Set.of(harness.desktop.tokens);
+      harness.desktop.removeAllDevices();
+      await harness.poll(tester);
+      expect(find.text('This device was removed'), findsOneWidget);
+
+      harness.desktop.tokens.addAll(known);
+      await tester.tap(find.byKey(const Key('revoked-retry')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This device was removed'), findsNothing);
+      expect(await harness.pairingStore.load(), isNotNull);
+    });
+
     testWidgets('a removed device can erase what it saved', (tester) async {
       final harness = AppHarness();
       await harness.pairAs(DeviceAccess.full);
