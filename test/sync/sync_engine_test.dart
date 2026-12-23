@@ -112,7 +112,21 @@ void main() {
       expect(engine.state.document(SyncDomain.settings), isNotNull);
 
       await engine.sync();
-      expect(desktop.calls, ['GET /sync/status']);
+      expect(desktop.calls, ['GET /sync/status', 'GET /sync/status']);
+      expect(engine.state.phase, SyncPhase.revoked);
+    });
+
+    test('a refused device goes on by itself when the desktop knows it again', () async {
+      final engine = await engineFor();
+      await engine.sync();
+      final known = Set.of(desktop.tokens);
+      desktop.removeAllDevices();
+      await engine.sync();
+      expect(engine.state.phase, SyncPhase.revoked);
+
+      desktop.tokens.addAll(known);
+      await engine.sync();
+      expect(engine.state.phase, SyncPhase.idle);
     });
 
     test('a database replaced in the middle of a sync fails that sync instead of mixing copies', () async {

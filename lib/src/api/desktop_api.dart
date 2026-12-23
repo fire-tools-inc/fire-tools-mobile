@@ -277,7 +277,9 @@ class DioDesktopApi implements DesktopApi {
     } on DioException catch (error) {
       final neverLeft =
           error.type == DioExceptionType.connectionError || error.type == DioExceptionType.connectionTimeout;
-      if (!neverLeft) rethrow;
+      // Another app may have taken over the address since it was checked, and its refusal says nothing about
+      // the pairing: the address has to prove itself again.
+      if (!neverLeft && !_toApiException(error).isUnauthorized) rethrow;
       _route.invalidate(address);
     }
     return _request(await _address(), method, path, data);

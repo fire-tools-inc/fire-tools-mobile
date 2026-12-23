@@ -42,6 +42,9 @@ class _Transport implements HttpClientAdapter {
   /// `host:port` of addresses where another computer answers.
   final impostors = <String>{};
 
+  /// `host:port` of addresses another app took over: it knows no route and refuses every token.
+  final takenOver = <String>{};
+
   /// A desktop from before identity proofs.
   bool legacy = false;
 
@@ -64,6 +67,10 @@ class _Transport implements HttpClientAdapter {
     if (down.contains(request.uri.authority)) {
       throw DioException.connectionError(requestOptions: options, reason: 'mock: nothing answers');
     }
+    if (takenOver.contains(request.uri.authority)) {
+      (request.uri.path == '/api/v1/device-proofs' ? proofs : requests).add(request);
+      return _error(401, 'unauthorized');
+    }
     if (request.uri.path == '/api/v1/device-proofs') {
       proofs.add(request);
       if (legacy) return _error(401, 'unauthorized');
@@ -84,6 +91,7 @@ class _Transport implements HttpClientAdapter {
       });
     }
     requests.add(request);
+    if (removed) return _error(401, 'unauthorized');
     return answer(request);
   }
 
@@ -270,6 +278,38 @@ void main() {
         throwsA(isA<ApiException>().having((e) => e.isUnauthorized, 'isUnauthorized', isTrue)),
       );
       expect(transport.requests, isEmpty);
+    });
+
+    test('another app that takes over a proven address does not end the pairing', () async {
+      final transport = statusTransport()..addresses = null;
+      final client = DioDesktopApi(both, adapter: transport);
+      await client.syncStatus();
+
+      transport.takenOver.add(lanHost);
+      await client.syncStatus();
+      expect(transport.requests.last.uri.authority, tailnetHost);
+
+      transport
+        ..takenOver.add(tailnetHost)
+        ..requests.clear();
+      await expectLater(client.syncStatus(), unreachable());
+      expect(transport.requests, hasLength(1));
+      await expectLater(client.syncStatus(), unreachable());
+      expect(transport.requests, hasLength(1), reason: 'the token goes to no unproven address');
+
+      transport.takenOver.clear();
+      await client.syncStatus();
+    });
+
+    test('a refusal counts as a removal once the desktop confirms it', () async {
+      final transport = statusTransport();
+      final client = DioDesktopApi(pairing, adapter: transport);
+      await client.syncStatus();
+      transport.removed = true;
+      await expectLater(
+        client.syncStatus(),
+        throwsA(isA<ApiException>().having((e) => e.isUnauthorized, 'isUnauthorized', isTrue)),
+      );
     });
 
     test('works with a desktop that cannot prove itself yet, but only at the paired address', () async {

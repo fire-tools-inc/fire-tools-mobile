@@ -116,5 +116,5 @@ hidden) and your category names. Change them on the desktop.
 | "Plain HTTP only works with a private network address" | Use the Tailscale `https://` address, or the computer's private IP. |
 | Pairing by HTTPS fails with a certificate error | The app trusts publicly trusted certificates only. Tailscale Serve provides one; a self-signed certificate does not work. |
 | Totals differ slightly from the desktop | Amounts in another currency use the fallback rates saved in the desktop settings, not live rates. Entries without a rate are left out and counted in a note. |
-| "This device was removed" | The device was removed on the desktop. Pair again. |
+| "This device was removed" | The desktop that answered does not know this phone. If you removed it, pair again. If not, check that the right Fire Tools is running and tap **Try again**; the pairing is kept until you pair again or erase. |
 | "Changes were not sent: the desktop's data changed in the meantime" | The desktop's cashflow changed while your changes waited. Tap **Review** and send or discard them. It can also appear after a bad connection cut a sync halfway; sending is safe then too. |

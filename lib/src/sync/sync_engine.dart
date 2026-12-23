@@ -208,7 +208,7 @@ class SyncEngine {
   }
 
   Future<void> _synchronize() async {
-    if (_phase == SyncPhase.revoked || _phase == SyncPhase.conflict) return;
+    if (_phase == SyncPhase.conflict) return;
     final failure = _phase == SyncPhase.failed ? _issue : null;
     final sendHeld = _sendHeld;
 

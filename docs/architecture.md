@@ -55,6 +55,9 @@ pairing keeps all of them (`Pairing.addresses`) next to the one in use (`Pairing
 4. After a new address is chosen, and every ten minutes, `GET /device` refreshes the list.
 5. `404 device_unknown` from a desktop means it removed this device: the app shows the same screen as for a
    refused token.
+6. When a request is refused with `401 unauthorized`, the address has to prove itself again before the app
+   believes it. Another app can take over an address, for example a port that Tailscale Serve still forwards
+   to, and its refusal says nothing about the pairing: the app is then offline.
 
 A desktop from before identity proofs answers `401` to the question. The app then keeps using the address
 the user paired with, and only that one, until the desktop has proved itself once; after that an address
@@ -129,7 +132,7 @@ The copy and the desktop are never merged. `SyncEngine.resolveConflict`:
 | --- | --- | --- |
 | offline | No route, timeout | Saved copy shown, edits allowed and queued, next poll retries. |
 | held | The desktop changed a domain that has queued edits | Those edits wait for the user; everything else keeps syncing. |
-| revoked | `401 unauthorized` | Sync stops. The user pairs again (keeping the copy) or erases. |
+| revoked | `401 unauthorized`, checked again | The pairing is kept and the next poll retries, so a mistaken refusal ends by itself. The user can also try again, pair again (keeping the copy) or erase. |
 | conflict | Database id changed | Sync stops until the user picks a copy. |
 | failed | Anything else | Reported in the banner, next poll retries. |
 
