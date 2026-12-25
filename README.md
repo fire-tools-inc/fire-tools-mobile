@@ -54,8 +54,16 @@ To install a build on a phone without a cable session:
 flutter build apk --release
 ```
 
-The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Release builds are signed with the
-debug key, so they are for your own devices only and cannot be installed over a downloaded release.
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The APKs in
+the releases here are signed, and Android only installs an update signed with the same key. Your own builds use
+the debug key. To sign them, or a fork, with a key of your own, create it first:
+
+```bash
+scripts/create-signing-key.sh
+```
+
+The key goes to `~/.signing`, where the build finds it. Uninstall the app from the releases here before you
+install your own build. More in [Release builds](docs/development.md#release-builds).
 
 ## Why
 

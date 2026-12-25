@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The release key, on a maintainer's computer. See docs/development.md.
+val signingFolder = providers.environmentVariable("SIGNING_DIR")
+    .orElse(providers.environmentVariable("HOME").map { "$it/.signing" })
+    .map { File(it, "fire-tools-mobile") }.orNull
+val releaseKeystore = signingFolder?.resolve("release.jks")?.takeIf { it.exists() }
+
 android {
     namespace = "dev.mbconsulting.firetools"
     compileSdk = flutter.compileSdkVersion
@@ -28,11 +34,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseKeystore.resolveSibling("release.password").readText().trim()
+                keyAlias = "fire-tools"
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // No release key is configured yet: release builds are signed with the debug
-            // key and are for local testing only. See docs/development.md.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the release key, builds are signed with the debug key and are for local
+            // testing only.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }
