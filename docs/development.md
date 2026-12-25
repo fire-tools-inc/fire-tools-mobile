@@ -42,7 +42,7 @@ flutter build apk --debug
 ```
 
 ```bash
-flutter build ios --release --no-codesign
+scripts/build-unsigned-ipa.sh
 ```
 
 The last one needs a Mac. CI runs exactly these on every pull request that changes more than Markdown.
@@ -50,7 +50,7 @@ The last one needs a Mac. CI runs exactly these on every pull request that chang
 ## iOS
 
 The project is `ios/Runner.xcworkspace`, bundle identifier `dev.mbconsulting.firetools`, iOS 15 or newer. It is an
-alpha: nothing is signed, notarized or published, and the project has no Apple team set.
+alpha: nothing is signed or notarized, and the project has no Apple team set.
 
 Xcode must be the selected developer directory. With only the Command Line Tools selected the build stops with
 `Building native assets failed` and `Bad state: No element`, also when `DEVELOPER_DIR` is set, because Flutter
@@ -155,6 +155,18 @@ cp build/app/outputs/flutter-apk/app-release.apk fire-tools-mobile-vX.Y.Z.apk
 For a release of this repository, the certificate SHA-256 must be
 `cf564b4341643165fb0a2572d8bfbd88780ed6441e444547da4d36c91229587c`. Attach the APK and its SHA-256 file to a
 GitHub release tagged `vX.Y.Z`.
+
+### iOS
+
+On a Mac, from the same commit:
+
+```bash
+scripts/build-unsigned-ipa.sh
+```
+
+It writes `fire-tools-mobile-vX.Y.Z-unsigned.ipa` and its SHA-256 file to `build/ios/ipa`. Attach both to the same
+GitHub release. The file has no signature and no provisioning profile: whoever installs it signs it with their own
+Apple ID ([how](../README.md#install-an-ipa)). Say in the release notes that iOS is an alpha.
 
 ## Conventions
 

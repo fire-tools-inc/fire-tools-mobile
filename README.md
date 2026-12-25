@@ -19,9 +19,9 @@ the desktop database stays the source of truth.
 > yet and it has not been tried on a wide range of phones. It needs a desktop build with
 > **Settings > Mobile devices**, which is added by [fire-tools-inc/app#388](https://github.com/fire-tools-inc/app/pull/388).
 
-> **iOS is an alpha, work in progress.** There is no download: it is not on the App Store or TestFlight, and it
-> is neither signed nor notarized. You build it yourself with Xcode. It has run in the simulator, not yet on a
-> real iPhone or iPad.
+> **iOS is an alpha, work in progress.** It is not on the App Store or TestFlight, and it is neither signed nor
+> notarized. You build it yourself with Xcode, or sign the `.ipa` of a release that has one with your own Apple ID.
+> It has run in the simulator, not yet on a real iPhone or iPad.
 
 ## Contents
 
@@ -70,6 +70,20 @@ The key goes to `~/.signing`, where the build finds it. Uninstall the app from t
 install your own build. More in [Release builds](docs/development.md#release-builds).
 
 ### iOS (alpha)
+
+#### Install an `.ipa`
+
+iOS does not open unsigned apps, so you cannot just download the file and tap it as on Android. If a
+[release](https://github.com/fire-tools-inc/fire-tools-mobile/releases) has a file ending in `-unsigned.ipa`, a
+sideloading tool such as [Sideloadly](https://sideloadly.io/) or [AltStore](https://altstore.io/) signs it with
+your Apple ID and installs it from a Mac or a Windows PC. These tools are not ours, and they ask for your Apple ID.
+We have not tried this `.ipa` with them yet.
+
+You need iOS 15 or newer, and from iOS 16 on **Settings > Privacy & Security > Developer Mode** turned on. With a
+free Apple ID the app stops opening after 7 days unless the tool signs it again, and you can have three such apps
+at a time.
+
+#### Build it yourself
 
 You need a Mac with Flutter 3.50 or newer and Xcode 26 or newer, and an iPhone or iPad with iOS 15 or newer.
 CocoaPods is not needed. In a simulator:
@@ -130,7 +144,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 | **Privacy** | Follows the desktop's privacy mode and number format. No analytics, no third-party services. |
 | **Languages** | English, Italian, French, German, Spanish. |
 
-Not there yet: editing anything other than expenses, charts, the FIRE calculator view, an iOS release. See
+Not there yet: editing anything other than expenses, charts, the FIRE calculator view, a signed iOS release. See
 [docs/architecture.md](docs/architecture.md#limits-of-this-version).
 
 ## Connection options

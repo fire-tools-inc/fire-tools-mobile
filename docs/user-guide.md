@@ -3,7 +3,7 @@
 ## What you need
 
 - An Android phone or tablet with Android 7.0 or newer, or an iPhone or iPad with iOS 15 or newer. The iOS
-  app is an alpha that you [build yourself](development.md#ios).
+  app is an alpha that you [build or sign yourself](../README.md#ios-alpha).
 - Fire Tools on your computer, with **Settings > Mobile devices** available.
 - The phone and the computer on the same Wi-Fi, or both on the same Tailscale network.
 

@@ -15,7 +15,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 flutter build apk --debug   # needs JDK 17; Gradle 9.5 fails on JDK 27
-flutter build ios --release --no-codesign   # macOS with Xcode selected in xcode-select
+scripts/build-unsigned-ipa.sh   # macOS with Xcode selected in xcode-select
 ```
 
 All of these must pass before a change is done. See [docs/development.md](docs/development.md) for the
