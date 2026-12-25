@@ -94,29 +94,31 @@ then run `flutter pub get` or `flutter gen-l10n`. No user-facing text is hard-co
 
 ## Release builds
 
-`android/app/build.gradle.kts` signs release builds with the debug key so `flutter build apk --release`
-works out of the box. Published APKs are re-signed with the project's release key, which is kept outside the
-repository. Android only installs an update signed with the same key, so never publish a debug-signed APK.
+`flutter build apk --release` signs with the project's release key when it is in
+`~/.signing/fire-tools-mobile` (`release.jks` and `release.password`), as on a maintainer's computer. Back up
+that folder outside this computer. `SIGNING_DIR` names another folder than `~/.signing`. Without the key,
+release builds are signed with the debug key. Android only installs an update signed with the same key, so
+never publish a debug-signed APK.
+
+To sign a fork or your own builds, create your own key in the same place with
+`scripts/create-signing-key.sh`. It never replaces a key that is already there.
 
 Raise `version` (name and build number) in `pubspec.yaml`, then from a clean checkout of the commit to
-release, with `BUILD_TOOLS` pointing at an Android SDK build-tools folder and `KEYSTORE` and
-`KEYSTORE_PASSWORD_FILE` at the release key:
+release, with `BUILD_TOOLS` pointing at an Android SDK build-tools folder:
 
 ```bash
 flutter build apk --release
 ```
 
 ```bash
-"$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias fire-tools \
-  --ks-pass "file:$KEYSTORE_PASSWORD_FILE" --out fire-tools-mobile-vX.Y.Z.apk \
-  build/app/outputs/flutter-apk/app-release.apk
+cp build/app/outputs/flutter-apk/app-release.apk fire-tools-mobile-vX.Y.Z.apk
 ```
 
 ```bash
 "$BUILD_TOOLS/apksigner" verify --print-certs fire-tools-mobile-vX.Y.Z.apk
 ```
 
-The certificate SHA-256 must be
+For a release of this repository, the certificate SHA-256 must be
 `cf564b4341643165fb0a2572d8bfbd88780ed6441e444547da4d36c91229587c`. Attach the APK and its SHA-256 file to a
 GitHub release tagged `vX.Y.Z`.
 
