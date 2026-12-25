@@ -1,4 +1,4 @@
-# Fire Tools for Android
+# Fire Tools for Android and iOS
 
 [![CI](https://github.com/fire-tools-inc/fire-tools-mobile/actions/workflows/ci.yml/badge.svg)](https://github.com/fire-tools-inc/fire-tools-mobile/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -9,7 +9,7 @@
   <img src="docs/screenshots/cashflow.png" alt="Cashflow for a month with expenses and income" width="230" />
 </p>
 
-The Android companion of [Fire Tools](https://github.com/fire-tools-inc/app), the local-first FIRE and
+The phone companion of [Fire Tools](https://github.com/fire-tools-inc/app), the local-first FIRE and
 personal finance app. It pairs with the desktop app over your Wi-Fi or your Tailscale network, keeps a copy
 of your data on the phone, and syncs through the desktop. There is no cloud account and no server of ours:
 the desktop database stays the source of truth.
@@ -18,6 +18,10 @@ the desktop database stays the source of truth.
 > [GitHub Releases](https://github.com/fire-tools-inc/fire-tools-mobile/releases); there is no store release
 > yet and it has not been tried on a wide range of phones. It needs a desktop build with
 > **Settings > Mobile devices**, which is added by [fire-tools-inc/app#388](https://github.com/fire-tools-inc/app/pull/388).
+
+> **iOS is an alpha, work in progress.** There is no download: it is not on the App Store or TestFlight, and it
+> is neither signed nor notarized. You build it yourself with Xcode. It has run in the simulator, not yet on a
+> real iPhone or iPad.
 
 ## Contents
 
@@ -35,7 +39,7 @@ the desktop database stays the source of truth.
 
 To just use the app, download the APK from the
 [latest release](https://github.com/fire-tools-inc/fire-tools-mobile/releases/latest) and open it on your
-phone (Android 7.0 or newer). To build it yourself, you need Flutter 3.50 or newer, JDK 17 and the Android SDK (see [docs/development.md](docs/development.md)).
+phone (Android 7.0 or newer). To build it yourself, you need Flutter 3.50 or newer, JDK 17 and the Android SDK (see [docs/development.md](docs/development.md)). For an iPhone or iPad, see [iOS (alpha)](#ios-alpha).
 
 ```bash
 flutter pub get
@@ -57,6 +61,31 @@ flutter build apk --release
 The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Release builds are signed with the
 debug key, so they are for your own devices only and cannot be installed over a downloaded release.
 
+### iOS (alpha)
+
+You need a Mac with Flutter 3.50 or newer and Xcode 26 or newer, and an iPhone or iPad with iOS 15 or newer.
+CocoaPods is not needed. In a simulator:
+
+```bash
+flutter run
+```
+
+To install it on your own device, open the project in Xcode:
+
+```bash
+open ios/Runner.xcworkspace
+```
+
+Pick your team under **Runner > Signing & Capabilities** and change the bundle identifier if Xcode says it is
+taken. A free Apple ID works; its builds stop opening after 7 days. Then connect the device and install a release
+build, because iOS does not open debug builds from the Home Screen:
+
+```bash
+flutter run --release
+```
+
+More in [docs/development.md](docs/development.md#ios).
+
 ## Why
 
 The desktop app keeps everything in an encrypted database on your computer. That is the point of it, and it
@@ -67,7 +96,7 @@ phone a copy that follows the desktop, without moving your data to somebody else
 
 1. The desktop opens a listener for devices on your private network (port 47821), through Tailscale, or
    both at once (**Connection: Both** in the desktop settings).
-2. You pair once with a one-time code. The phone gets its own token, stored in the Android Keystore. You can
+2. You pair once with a one-time code. The phone gets its own token, stored in the Android Keystore or the iOS Keychain. You can
    remove a device from the desktop at any time.
 3. The phone copies the five data areas (settings, FIRE calculator, asset allocation, cashflow, net worth)
    and asks the desktop for changes every few seconds while the app is open.
@@ -93,7 +122,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 | **Privacy** | Follows the desktop's privacy mode and number format. No analytics, no third-party services. |
 | **Languages** | English, Italian, French, German, Spanish. |
 
-Not there yet: editing anything other than expenses, charts, the FIRE calculator view, iOS. See
+Not there yet: editing anything other than expenses, charts, the FIRE calculator view, an iOS release. See
 [docs/architecture.md](docs/architecture.md#limits-of-this-version).
 
 ## Connection options

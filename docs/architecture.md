@@ -18,7 +18,7 @@ lib/
 ```
 
 State management is Riverpod (`Notifier`). HTTP is `dio`. The token lives in `flutter_secure_storage`
-(Android Keystore). The copy of the data is one JSON file in app-private storage.
+(Android Keystore, iOS Keychain). The copy of the data is one JSON file in app-private storage.
 
 ## The desktop API
 
@@ -141,11 +141,16 @@ banner does not flicker on every retry.
 
 ## Storage and security
 
-- **Token**: Android Keystore through `flutter_secure_storage`. Never logged, never written to the JSON file.
+- **Token**: Android Keystore or iOS Keychain through `flutter_secure_storage`. Never logged, never written to
+  the JSON file. On iOS the item stays on the device (`first_unlock_this_device`: not in backups, not in iCloud
+  Keychain). iOS keeps Keychain items when an app is deleted, so `SecurePairingStore` also writes a marker file
+  that is deleted with the app: a token without it is from an earlier installation and is erased.
 - **Copy of the data**: `fire-tools-state.json` in the app's private files directory, written through a
-  temporary file and a rename. It is not encrypted by the app; it relies on Android's app sandbox and device
+  temporary file and a rename. It is not encrypted by the app; it relies on the system's app sandbox and device
   encryption. Android backups and device-to-device transfer are disabled for the app
-  (`allowBackup="false"` and data extraction rules), so the copy and the token do not leave the phone.
+  (`allowBackup="false"` and data extraction rules), so the copy and the token do not leave the phone. On
+  iOS, `AppDelegate` excludes the Application Support folder, which holds the copy, from iCloud and computer
+  backups.
 - **Transport**: HTTPS with system certificate authorities only. Plain HTTP is allowed by the network
   security config because Wi-Fi pairing needs it, and `DesktopAddress.parse` restricts it in code to
   literal private addresses (loopback, RFC 1918, link-local, CGNAT `100.64.0.0/10`, IPv6 ULA and
@@ -153,7 +158,11 @@ banner does not flicker on every retry.
   `DesktopAddress.connection` tells the three cases apart for the user: HTTPS, plain HTTP to a tailnet
   address (`100.64.0.0/10` or `fd7a:115c:a1e0::/48`, encrypted by Tailscale's tunnel when both devices are on
   the tailnet), and plain HTTP on the local network (not encrypted, with a warning before pairing).
-- **Permissions**: `INTERNET`, and `CAMERA` for the QR scan only (optional).
+  On iOS, App Transport Security does not cover Dart's sockets, so there is no exception to declare and
+  `DesktopAddress.parse` is the only guard.
+- **Permissions**: on Android `INTERNET`, and `CAMERA` for the QR scan only (optional). On iOS the camera, for
+  the same scan, and Local Network, which iOS asks for at the first connection over Wi-Fi. iOS fails that
+  connection while it asks, so the pairing screen says to allow it and try again.
 - **Logs**: section, event and error code. No tokens, pairing codes, amounts or descriptions.
 
 ## Read models
@@ -169,7 +178,8 @@ banner does not flicker on every retry.
 
 ## Limits of this version
 
-- Android only. The code is Flutter, so iOS is possible, but nothing is set up or tested for it.
+- iOS is an alpha: no signed or notarized build and no store release. It was checked in the simulator, which does
+  not enforce the Local Network permission and has no camera, so both still need a real device.
 - Only expenses can be added or deleted. Everything else is read-only.
 - The FIRE calculator is synced but not shown: its result depends on formulas that live in the desktop app,
   and a second implementation that drifts would show wrong numbers.

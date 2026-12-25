@@ -7,6 +7,7 @@
 | Flutter | 3.50 (stable) | Material widgets come from the `material_ui` package, not `package:flutter/material.dart`. |
 | JDK | 17 | What CI uses. Gradle 9.5 does not run on JDK 27 ("Unsupported class file major version 71"). |
 | Android SDK | platform 36, build-tools, NDK | Installed by Gradle on the first build once the licenses are accepted. |
+| Xcode | 26 or newer | iOS only, on a Mac. Plugins come through Swift Package Manager; CocoaPods is not used. |
 
 If your default JDK is newer than Gradle supports, point the build at JDK 17:
 
@@ -40,7 +41,40 @@ flutter test
 flutter build apk --debug
 ```
 
-CI runs exactly these on every pull request that changes more than Markdown.
+```bash
+flutter build ios --release --no-codesign
+```
+
+The last one needs a Mac. CI runs exactly these on every pull request that changes more than Markdown.
+
+## iOS
+
+The project is `ios/Runner.xcworkspace`, bundle identifier `dev.mbconsulting.firetools`, iOS 15 or newer. It is an
+alpha: nothing is signed, notarized or published, and the project has no Apple team set.
+
+Xcode must be the selected developer directory. With only the Command Line Tools selected the build stops with
+`Building native assets failed` and `Bad state: No element`, also when `DEVELOPER_DIR` is set, because Flutter
+does not pass that variable to build hooks:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app
+```
+
+Simulators share the Mac's network, so the app can pair with a desktop at `http://127.0.0.1:<port>`, such as the one
+from the [contract test script](#contract-test-against-the-desktop).
+
+The Swift tests in `ios/RunnerTests` check the backup exclusion and the translated permission reasons. They are
+not part of CI because they need a booted simulator:
+
+```bash
+flutter build ios --config-only --simulator --debug
+```
+
+```bash
+xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+To run on your own device, pick your team in Xcode under **Runner > Signing & Capabilities**, and do not commit it.
 
 ## Tests
 
