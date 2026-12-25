@@ -20,10 +20,16 @@ class AppHarness {
 
   Future<void> pairAs(DeviceAccess access) => pairingStore.save(desktop.issuePairing(access: access));
 
-  Future<void> pump(WidgetTester tester, {QrScanner? scanner, Locale? locale}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    QrScanner? scanner,
+    Locale? locale,
+    Size size = const Size(1080, 2400),
+    double pixelRatio = 2.625,
+  }) async {
     tester.view
-      ..physicalSize = const Size(1080, 2400)
-      ..devicePixelRatio = 2.625;
+      ..physicalSize = size
+      ..devicePixelRatio = pixelRatio;
     addTearDown(tester.view.reset);
     if (locale != null) {
       tester.platformDispatcher.localesTestValue = [locale];

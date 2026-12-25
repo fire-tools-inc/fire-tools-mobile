@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -23,7 +24,7 @@ class AppDependencies {
   });
 
   factory AppDependencies.production() => AppDependencies(
-    pairingStore: SecurePairingStore(),
+    pairingStore: SecurePairingStore(installDirectory: Platform.isIOS ? getApplicationSupportDirectory : null),
     localStore: FileLocalStore(getApplicationSupportDirectory),
     pairingApi: const DioPairingApi(),
     apiFactory: DioDesktopApi.new,

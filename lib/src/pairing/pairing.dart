@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -111,16 +112,33 @@ abstract interface class PairingStore {
   Future<void> clear();
 }
 
-/// Keeps the device token in Keystore-backed storage, never in plain preferences.
+/// Keeps the device token in the Android Keystore or the iOS Keychain, never in plain preferences.
 class SecurePairingStore implements PairingStore {
-  SecurePairingStore([FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
+  /// iOS keeps Keychain items when an app is deleted. With [installDirectory], a folder that is deleted
+  /// with the app, a token left behind by an earlier installation is erased instead of used.
+  SecurePairingStore({this._storage = const FlutterSecureStorage(iOptions: _iosOptions), this._installDirectory});
 
   static const _key = 'fire-tools-device-pairing';
+
+  /// Readable only on this device: not in backups and not in iCloud Keychain.
+  static const _iosOptions = IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device);
+
   final FlutterSecureStorage _storage;
+  final Future<Directory> Function()? _installDirectory;
+
+  Future<File?> _installMarker() async {
+    final directory = _installDirectory;
+    return directory == null ? null : File('${(await directory()).path}/fire-tools-installed');
+  }
 
   @override
   Future<Pairing?> load() async {
     try {
+      final marker = await _installMarker();
+      if (marker != null && !await marker.exists()) {
+        await _storage.delete(key: _key);
+        return null;
+      }
       final raw = await _storage.read(key: _key);
       if (raw == null) return null;
       final pairing = Pairing.fromJson(jsonDecode(raw));
@@ -133,7 +151,10 @@ class SecurePairingStore implements PairingStore {
   }
 
   @override
-  Future<void> save(Pairing pairing) => _storage.write(key: _key, value: jsonEncode(pairing.toJson()));
+  Future<void> save(Pairing pairing) async {
+    await (await _installMarker())?.create(recursive: true);
+    await _storage.write(key: _key, value: jsonEncode(pairing.toJson()));
+  }
 
   @override
   Future<void> clear() => _storage.delete(key: _key);
