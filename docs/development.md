@@ -40,7 +40,7 @@ flutter test
 flutter build apk --debug
 ```
 
-CI runs exactly these on every pull request.
+CI runs exactly these on every pull request that changes more than Markdown.
 
 ## Tests
 
