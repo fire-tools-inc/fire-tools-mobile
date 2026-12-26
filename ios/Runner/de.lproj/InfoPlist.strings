@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Fire Tools nutzt die Kamera nur, um den QR-Code zum Koppeln auf deinem Computer zu scannen.";
+"NSLocalNetworkUsageDescription" = "Fire Tools verbindet sich mit Fire Tools auf deinem Computer, um deine Daten zu synchronisieren.";

@@ -157,6 +157,38 @@ void main() {
     });
   });
 
+  group('pairing on iOS', () {
+    final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    testWidgets('the device name says what the device is', (tester) async {
+      await AppHarness().pump(tester);
+      expect(find.text('iPhone'), findsOneWidget);
+      expect(find.text('Android phone'), findsNothing);
+    }, variant: ios);
+
+    testWidgets('a tablet is called an iPad', (tester) async {
+      await AppHarness().pump(tester, size: const Size(1640, 2360), pixelRatio: 2);
+      expect(find.text('iPad'), findsOneWidget);
+    }, variant: ios);
+
+    testWidgets('an unreachable Wi-Fi address mentions the Local Network permission', (tester) async {
+      final harness = AppHarness();
+      harness.desktop.reachable = false;
+      await harness.pump(tester, size: const Size(1080, 4000));
+      await tester.enterText(find.byKey(const Key('pair-address')), '192.168.1.20:47821');
+      await tester.enterText(find.byKey(const Key('pair-code')), 'ABCD2345');
+      await tester.tap(find.byKey(const Key('pair-submit')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Privacy & Security > Local Network'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('pair-address')), 'desktop.example.test');
+      await tester.tap(find.byKey(const Key('pair-submit')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Local Network'), findsNothing);
+      expect(find.textContaining('The desktop could not be reached'), findsOneWidget);
+    }, variant: ios);
+  });
+
   group('a paired device with full access', () {
     testWidgets('shows cashflow, net worth and allocation from the desktop', (tester) async {
       final harness = AppHarness();

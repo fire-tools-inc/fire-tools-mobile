@@ -1,5 +1,5 @@
 name: fire_tools_mobile
-description: "Fire Tools for Android: pairs with the desktop app and syncs through it"
+description: "Fire Tools for Android and iOS: pairs with the desktop app and syncs through it"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

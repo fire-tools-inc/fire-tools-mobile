@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,7 +45,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_nameSeeded) {
-      _name.text = AppLocalizations.of(context).pairDeviceNameDefault;
+      _name.text = _defaultName(AppLocalizations.of(context));
       _nameSeeded = true;
     }
   }
@@ -58,6 +59,22 @@ class _PairScreenState extends ConsumerState<PairScreen> {
   }
 
   void _refresh() => setState(() {});
+
+  String _defaultName(AppLocalizations l10n) {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return l10n.pairDeviceNameDefault;
+    return MediaQuery.sizeOf(context).shortestSide >= 600 ? l10n.pairDeviceNameIpad : l10n.pairDeviceNameIphone;
+  }
+
+  String _failureText(AppLocalizations l10n, DesktopAddress desktop, ApiException error) {
+    if (error.isUnreachable && desktop.usesTailscale) return l10n.errorUnreachableTailscale;
+    // iOS fails the first connection to the Wi-Fi network while it asks for permission.
+    if (error.isUnreachable &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        desktop.connection == ConnectionKind.localNetwork) {
+      return l10n.errorUnreachableLocalNetworkIos;
+    }
+    return apiErrorMessage(l10n, error);
+  }
 
   DesktopAddress? _parsedAddress() {
     try {
@@ -111,10 +128,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
       await ref.read(appControllerProvider.notifier).pair(desktop, code, _name.text.trim());
     } on ApiException catch (error) {
       log.warning('pairing', 'Pairing failed: $error');
-      final viaTailscale = error.isUnreachable && desktop.usesTailscale;
-      if (mounted) {
-        setState(() => _failure = viaTailscale ? l10n.errorUnreachableTailscale : apiErrorMessage(l10n, error));
-      }
+      if (mounted) setState(() => _failure = _failureText(l10n, desktop!, error));
     } on Object catch (error) {
       log.error('pairing', 'Pairing failed unexpectedly.', error);
       if (mounted) setState(() => _failure = l10n.errorUnexpected('unexpected'));

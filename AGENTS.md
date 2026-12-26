@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository.
 
 ## What this is
 
-Flutter app (Android only for now) that pairs with the Fire Tools desktop app and syncs through its device
+Flutter app (Android, and iOS as an alpha) that pairs with the Fire Tools desktop app and syncs through its device
 API. Read [docs/architecture.md](docs/architecture.md) before changing sync, storage or networking.
 
 ## Commands
@@ -15,9 +15,10 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 flutter build apk --debug   # needs JDK 17; Gradle 9.5 fails on JDK 27
+scripts/build-unsigned-ipa.sh   # macOS with Xcode selected in xcode-select
 ```
 
-All four checks must pass before a change is done. See [docs/development.md](docs/development.md) for the
+All of these must pass before a change is done. See [docs/development.md](docs/development.md) for the
 contract test against the real desktop server and for regenerating screenshots.
 
 ## Things that are easy to get wrong
@@ -30,6 +31,10 @@ contract test against the real desktop server and for regenerating screenshots.
 - `test/support/fake_desktop.dart` documents must stay valid for the real server. If you change them, run
   the contract test.
 - The device token goes only into `SecurePairingStore`. Never log it, never put it in the JSON copy.
+- iOS keeps Keychain items when the app is deleted. `SecurePairingStore` erases a token whose installation is
+  gone; keep `installDirectory` set on iOS.
+- Everything saved goes in Application Support: `AppDelegate` keeps that folder out of iOS backups.
+- The iOS permission reasons are in `ios/Runner/*.lproj/InfoPlist.strings`, in all five languages.
 - `DesktopAddress.parse` is the single place that decides which addresses are allowed. Plain HTTP must stay
   limited to literal private addresses.
 - "This device first" must call the desktop backup and get `201` before any `PUT`.
@@ -40,6 +45,6 @@ contract test against the real desktop server and for regenerating screenshots.
 ## Rules
 
 - Mock data only in tests and screenshots. No real people, accounts, hostnames or tailnet names.
-- No user-facing text outside the ARB files.
+- No user-facing text outside the ARB files and the iOS `InfoPlist.strings`.
 - Keep `README.md` and `docs/` in step with behavior.
 - Do not add analytics, crash reporting or any third-party network call.

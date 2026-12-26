@@ -2,7 +2,8 @@
 
 ## What you need
 
-- An Android phone or tablet with Android 7.0 or newer.
+- An Android phone or tablet with Android 7.0 or newer, or an iPhone or iPad with iOS 15 or newer. The iOS
+  app is an alpha that you [build or sign yourself](../README.md#ios-alpha).
 - Fire Tools on your computer, with **Settings > Mobile devices** available.
 - The phone and the computer on the same Wi-Fi, or both on the same Tailscale network.
 
@@ -19,6 +20,10 @@ The code works once and expires after ten minutes. After five wrong attempts the
 you create a new one.
 
 The camera is used only for this scan. If you refuse the permission, type the address and the code instead.
+
+On iOS, the first connection over Wi-Fi asks to find devices on your local network. Allow it. If pairing
+failed while iOS was asking, tap **Pair** again. You can change the answer in iOS **Settings > Privacy &
+Security > Local Network**.
 
 ### Which address
 
@@ -112,6 +117,7 @@ hidden) and your category names. Change them on the desktop.
 | --- | --- |
 | "The desktop could not be reached" | Is Fire Tools running, with Mobile devices on? Same Wi-Fi or tailnet? Is Tailscale connected on the phone? The app tries every address it knows; away from home only the Tailscale one can answer. |
 | "The desktop could not be reached through Tailscale" | Is Tailscale connected on the phone and on the computer, in the same tailnet? On the computer, is the connection set to Tailscale or Both? |
+| Pairing over Wi-Fi fails on an iPhone or iPad | Is Fire Tools allowed in iOS **Settings > Privacy & Security > Local Network**? |
 | "This pairing code is not valid or has expired" | Create a new code. Codes expire after ten minutes and work once. |
 | "Plain HTTP only works with a private network address" | Use the Tailscale `https://` address, or the computer's private IP. |
 | Pairing by HTTPS fails with a certificate error | The app trusts publicly trusted certificates only. Tailscale Serve provides one; a self-signed certificate does not work. |

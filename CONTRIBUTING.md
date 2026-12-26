@@ -1,6 +1,6 @@
-# Contributing to Fire Tools for Android
+# Contributing to Fire Tools for Android and iOS
 
-Thanks for helping. This is the Android companion of [Fire Tools](https://github.com/fire-tools-inc/app);
+Thanks for helping. This is the phone companion of [Fire Tools](https://github.com/fire-tools-inc/app);
 changes to the desktop app or its device API belong in that repository.
 
 ## Before you start
