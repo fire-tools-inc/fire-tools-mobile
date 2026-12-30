@@ -48,6 +48,10 @@
   "navAllocation": "Allocation",
   "navSettings": "Settings",
   "statusOffline": "Desktop not reachable. Showing the saved copy.",
+  "openOnMac": "Open on Mac",
+  "openOnMacOpening": "Opening on Mac…",
+  "openOnMacFailed": "The Mac could not open Fire Tools.",
+  "openOnMacNoAnswer": "Fire Tools is open on the Mac, but this device cannot reach it yet.",
   "statusPending": "{count, plural, =1{1 change waiting to be sent} other{{count} changes waiting to be sent}}",
   "@statusPending": {
     "placeholders": {

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../api/mac_opener.dart';
 import '../model/views.dart';
 import '../state/app_controller.dart';
 import '../sync/sync_domain.dart';
@@ -9,6 +10,7 @@ import '../sync/sync_engine.dart';
 import 'allocation_page.dart';
 import 'cashflow_page.dart';
 import 'net_worth_page.dart';
+import 'open_on_mac.dart';
 import 'overview_page.dart';
 import 'settings_page.dart';
 
@@ -88,6 +90,8 @@ class StatusBanner extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final sync = ref.watch(appControllerProvider.select((app) => app.sync));
     final controller = ref.read(appControllerProvider.notifier);
+    final pairing = ref.watch(appControllerProvider.select((app) => app.pairing));
+    final helper = pairing == null ? null : MacOpener.helperFor(pairing);
     final rows = <Widget>[];
 
     final issue = sync.issue;
@@ -117,6 +121,7 @@ class StatusBanner extends ConsumerWidget {
           onAction: controller.syncNow,
         ),
       );
+      if (helper != null) rows.add(OpenOnMacBar(key: ValueKey(helper), helper: helper));
     }
     if (sync.heldCount > 0) {
       rows.add(

@@ -61,6 +61,9 @@ must be connected on the phone. With a desktop that only offers Wi-Fi, the app w
 Nothing syncs while the app is closed or in the background. Open the app when the desktop is reachable to
 send what is waiting.
 
+When Fire Tools is closed on a Mac, **Open on Mac** opens it and syncs again. The button appears only when the desktop
+has a Tailscale name, the Open on Mac helper runs on that Mac, and it allows your Tailscale login.
+
 ## Working offline
 
 You do not need the desktop to use the app. Away from it you see the saved copy, and with **View and edit**

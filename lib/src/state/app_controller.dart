@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../api/desktop_api.dart';
+import '../api/mac_opener.dart';
 import '../log.dart';
 import '../pairing/desktop_address.dart';
 import '../pairing/pairing.dart';
@@ -19,6 +20,7 @@ class AppDependencies {
     required this.localStore,
     required this.pairingApi,
     required this.apiFactory,
+    this.macOpener = MacOpener.new,
     this.now = DateTime.now,
     this.pollInterval = const Duration(seconds: 5),
   });
@@ -34,6 +36,7 @@ class AppDependencies {
   final LocalStore localStore;
   final PairingApi pairingApi;
   final DesktopApiFactory apiFactory;
+  final MacOpener Function(Uri helper) macOpener;
   final DateTime Function() now;
 
   /// How often the desktop is asked for changes while the app is in front.

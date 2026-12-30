@@ -1,3 +1,4 @@
+import 'package:fire_tools_mobile/src/api/mac_opener.dart';
 import 'package:fire_tools_mobile/src/app.dart';
 import 'package:fire_tools_mobile/src/pairing/pairing.dart';
 import 'package:fire_tools_mobile/src/state/app_controller.dart';
@@ -8,12 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_desktop.dart';
+import 'fake_mac_opener.dart';
 
 /// The whole app wired to an in-memory desktop.
 class AppHarness {
   final desktop = FakeDesktop()..seedAll();
   final pairingStore = MemoryPairingStore();
   final localStore = MemoryLocalStore();
+
+  /// A computer without the helper, unless a test sets another one.
+  MacOpener macOpener = FakeMacOpener(present: false);
 
   /// Reports what the API client would: the desktop is reached at another address, or listed its addresses.
   void Function(Pairing pairing)? pairingChanged;
@@ -47,6 +52,7 @@ class AppHarness {
                 pairingChanged = onPairingChanged;
                 return FakeDesktopApi(desktop, pairing);
               },
+              macOpener: (_) => macOpener,
               now: () => fixedNow,
             ),
           ),
