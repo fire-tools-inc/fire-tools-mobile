@@ -7,6 +7,7 @@ import '../api/desktop_api.dart';
 import '../log.dart';
 import '../pairing/desktop_address.dart';
 import '../state/app_controller.dart';
+import 'app_update.dart';
 import 'format.dart';
 import 'scan_screen.dart';
 
@@ -144,87 +145,101 @@ class _PairScreenState extends ConsumerState<PairScreen> {
     final desktop = _parsedAddress();
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(24),
+        child: Column(
           children: [
-            const SizedBox(height: 16),
-            Icon(Icons.local_fire_department, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(l10n.pairTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            Text(l10n.pairIntro, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 8),
-            Text(
-              l10n.pairNetworks,
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _working ? null : _scan,
-              icon: const Icon(Icons.qr_code_scanner),
-              label: Text(l10n.pairScan),
-            ),
-            const SizedBox(height: 24),
-            TextField(
-              key: const Key('pair-address'),
-              controller: _address,
-              enabled: !_working,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: l10n.pairAddressLabel,
-                hintText: l10n.pairAddressHint,
-                errorText: _addressError,
-                errorMaxLines: 3,
-                border: const OutlineInputBorder(),
+            const UpdateBanner(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
+                  const SizedBox(height: 16),
+                  Icon(Icons.local_fire_department, size: 56, color: theme.colorScheme.primary),
+                  const SizedBox(height: 16),
+                  Text(l10n.pairTitle, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  Text(l10n.pairIntro, style: theme.textTheme.bodyMedium),
+                  const SizedBox(height: 8),
+                  Text(
+                    l10n.pairNetworks,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: _working ? null : _scan,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: Text(l10n.pairScan),
+                  ),
+                  const SizedBox(height: 24),
+                  TextField(
+                    key: const Key('pair-address'),
+                    controller: _address,
+                    enabled: !_working,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: l10n.pairAddressLabel,
+                      hintText: l10n.pairAddressHint,
+                      errorText: _addressError,
+                      errorMaxLines: 3,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  if (desktop?.connection == ConnectionKind.localNetwork) ...[
+                    const SizedBox(height: 8),
+                    _Notice(
+                      icon: Icons.lock_open,
+                      text: l10n.pairUnencryptedWarning,
+                      color: theme.colorScheme.tertiary,
+                    ),
+                  ],
+                  if (desktop?.connection == ConnectionKind.tailscale) ...[
+                    const SizedBox(height: 8),
+                    _Notice(icon: Icons.vpn_lock, text: l10n.pairTailscaleNotice, color: theme.colorScheme.primary),
+                  ],
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const Key('pair-code'),
+                    controller: _code,
+                    enabled: !_working,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.characters,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: l10n.pairCodeLabel,
+                      errorText: _codeError,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const Key('pair-name'),
+                    controller: _name,
+                    enabled: !_working,
+                    maxLength: 60,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      labelText: l10n.pairDeviceNameLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_failure != null) ...[
+                    const SizedBox(height: 8),
+                    _Notice(icon: Icons.error_outline, text: _failure!, color: theme.colorScheme.error),
+                  ],
+                  const SizedBox(height: 16),
+                  FilledButton.tonal(
+                    key: const Key('pair-submit'),
+                    onPressed: _working ? null : _submit,
+                    child: Text(_working ? l10n.pairWorking : l10n.pairSubmit),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(l10n.pairStorageNote, style: theme.textTheme.bodySmall),
+                ],
               ),
             ),
-            if (desktop?.connection == ConnectionKind.localNetwork) ...[
-              const SizedBox(height: 8),
-              _Notice(icon: Icons.lock_open, text: l10n.pairUnencryptedWarning, color: theme.colorScheme.tertiary),
-            ],
-            if (desktop?.connection == ConnectionKind.tailscale) ...[
-              const SizedBox(height: 8),
-              _Notice(icon: Icons.vpn_lock, text: l10n.pairTailscaleNotice, color: theme.colorScheme.primary),
-            ],
-            const SizedBox(height: 16),
-            TextField(
-              key: const Key('pair-code'),
-              controller: _code,
-              enabled: !_working,
-              autocorrect: false,
-              enableSuggestions: false,
-              textCapitalization: TextCapitalization.characters,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: l10n.pairCodeLabel,
-                errorText: _codeError,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              key: const Key('pair-name'),
-              controller: _name,
-              enabled: !_working,
-              maxLength: 60,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(labelText: l10n.pairDeviceNameLabel, border: const OutlineInputBorder()),
-            ),
-            if (_failure != null) ...[
-              const SizedBox(height: 8),
-              _Notice(icon: Icons.error_outline, text: _failure!, color: theme.colorScheme.error),
-            ],
-            const SizedBox(height: 16),
-            FilledButton.tonal(
-              key: const Key('pair-submit'),
-              onPressed: _working ? null : _submit,
-              child: Text(_working ? l10n.pairWorking : l10n.pairSubmit),
-            ),
-            const SizedBox(height: 24),
-            Text(l10n.pairStorageNote, style: theme.textTheme.bodySmall),
           ],
         ),
       ),

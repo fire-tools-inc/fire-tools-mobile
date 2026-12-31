@@ -48,6 +48,10 @@
   "navAllocation": "Allocation",
   "navSettings": "Settings",
   "statusOffline": "Desktop not reachable. Showing the saved copy.",
+  "openOnMac": "Open on Mac",
+  "openOnMacOpening": "Opening on Mac…",
+  "openOnMacFailed": "The Mac could not open Fire Tools.",
+  "openOnMacNoAnswer": "Fire Tools is open on the Mac, but this device cannot reach it yet.",
   "statusPending": "{count, plural, =1{1 change waiting to be sent} other{{count} changes waiting to be sent}}",
   "@statusPending": {
     "placeholders": {
@@ -216,5 +220,72 @@
   "revokedBody": "The desktop no longer accepts this device. Create a new pairing code in Settings > Mobile devices on the desktop to pair it again.",
   "revokedPairAgain": "Pair again",
   "revokedKeepNote": "Pairing again keeps the copy saved on this device.",
-  "revokedErase": "Erase the data on this device"
+  "revokedErase": "Erase the data on this device",
+  "updateTitle": "App updates",
+  "updateAutomatic": "Automatic updates",
+  "updateAutomaticNote": "Looks for a new version on GitHub twice a day and when the app opens, and downloads it on networks without a data limit. Android asks before it installs.",
+  "updateNotificationsOff": "Notifications are off, so new versions show only in the app.",
+  "updateCheck": "Check now",
+  "updateDownload": "Download",
+  "updateInstall": "Install",
+  "updateIdle": "Not checked yet.",
+  "updateChecking": "Looking for a new version…",
+  "updateCurrent": "This is the latest version. Checked: {when}.",
+  "@updateCurrent": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAvailable": "Version {version} is available ({megabytes} MB).",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "megabytes": {
+        "type": "int"
+      }
+    }
+  },
+  "updateDownloading": "Downloading version {version}: {percent}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateReady": "Version {version} is ready to install.",
+  "@updateReady": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateInstalling": "Installing version {version}…",
+  "@updateInstalling": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateProblemNetwork": "GitHub could not be reached. Try again later.",
+  "updateProblemRelease": "The latest release cannot be used. A later one may fix it.",
+  "updateProblemVerification": "The download did not pass its checks and was deleted.",
+  "updateProblemStorage": "There is not enough free space for the update.",
+  "updateProblemInstall": "Android did not install the update: {reason}",
+  "@updateProblemInstall": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

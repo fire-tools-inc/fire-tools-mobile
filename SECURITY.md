@@ -16,6 +16,6 @@ Useful details: the app version (Settings > Version), the Android or iOS version
 ## Scope
 
 This repository covers the Android and iOS app: pairing, the token and the copy of the data stored on the phone, and
-the traffic between the phone and the desktop. The desktop's device API lives in
+the traffic between the phone and the desktop, and the updates of the Android app from the releases of this repository. The desktop's device API lives in
 [fire-tools-inc/app](https://github.com/fire-tools-inc/app). How the app stores and sends data is described
 in [docs/architecture.md](docs/architecture.md#storage-and-security).

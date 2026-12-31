@@ -1,13 +1,12 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**/*.md']
   pull_request:
     branches: [main]
     paths-ignore: ['**/*.md']
   workflow_dispatch:
+  # Pushes to main run through release.yml.
+  workflow_call:
 
 permissions:
   contents: read
@@ -35,6 +34,7 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze
       - run: flutter test
+      - run: scripts/release-version.test.sh
 
   build:
     name: Build debug APK
@@ -54,6 +54,13 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build apk --debug
+      - name: Test the Kotlin code
+        run: android/gradlew -p android :app:testDebugUnitTest
+      # The release build shrinks the code. Without the release key it is signed with the debug key.
+      # On main, release.yml builds the same APK with the real key right after this workflow.
+      - name: Build the release APK
+        if: github.ref != 'refs/heads/main'
+        run: flutter build apk --release
 
   build-ios:
     name: Build unsigned iOS app

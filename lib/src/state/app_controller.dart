@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../api/desktop_api.dart';
+import '../api/mac_opener.dart';
 import '../log.dart';
 import '../pairing/desktop_address.dart';
 import '../pairing/pairing.dart';
 import '../sync/changeset.dart';
 import '../sync/local_store.dart';
 import '../sync/sync_engine.dart';
+import '../update/app_updates.dart';
 
 /// Everything the app needs from outside; tests replace it with fakes.
 class AppDependencies {
@@ -19,6 +21,9 @@ class AppDependencies {
     required this.localStore,
     required this.pairingApi,
     required this.apiFactory,
+    this.macOpener = MacOpener.new,
+    this.reverseName = reverseDnsName,
+    this.updates,
     this.now = DateTime.now,
     this.pollInterval = const Duration(seconds: 5),
   });
@@ -28,12 +33,18 @@ class AppDependencies {
     localStore: FileLocalStore(getApplicationSupportDirectory),
     pairingApi: const DioPairingApi(),
     apiFactory: DioDesktopApi.new,
+    updates: Platform.isAndroid ? PlatformAppUpdates() : null,
   );
 
   final PairingStore pairingStore;
   final LocalStore localStore;
   final PairingApi pairingApi;
   final DesktopApiFactory apiFactory;
+  final MacOpener Function(Uri helper) macOpener;
+  final ReverseName reverseName;
+
+  /// Null where the app cannot update itself.
+  final AppUpdates? updates;
   final DateTime Function() now;
 
   /// How often the desktop is asked for changes while the app is in front.

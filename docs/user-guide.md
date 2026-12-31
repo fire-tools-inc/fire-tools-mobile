@@ -61,6 +61,10 @@ must be connected on the phone. With a desktop that only offers Wi-Fi, the app w
 Nothing syncs while the app is closed or in the background. Open the app when the desktop is reachable to
 send what is waiting.
 
+When Fire Tools is closed on a Mac, **Open on Mac** opens it and syncs again. The button appears only when the desktop
+has a Tailscale name or address, the [Open on Mac](https://github.com/synctune-io/open-on-mac) helper runs on that Mac,
+and it allows your Tailscale login.
+
 ## Working offline
 
 You do not need the desktop to use the app. Away from it you see the saved copy, and with **View and edit**
@@ -106,6 +110,25 @@ the device from the list on the desktop the next time you are there.
 If you remove the device on the desktop instead, the app says so at the next sync. You can then pair again
 and keep the saved copy, or erase it.
 
+## Updates (Android)
+
+The app looks for a new version on GitHub when you open it and about twice a day in the background, on Wi-Fi or
+another network without a data limit. A new version is downloaded, checked and then offered: a banner in the app has
+an **Install** button, and a notification opens the app and starts the install. On a mobile network the banner says
+**Download** instead, and nothing is downloaded until you tap it.
+
+- The first time, Android asks you to allow Fire Tools to install apps. Allow it and go back: the install continues.
+- Android always asks you to confirm. Your data and the pairing stay.
+- **Settings > Automatic updates** turns the check off. Then the app never contacts GitHub, unless you tap
+  **Check now**.
+- After pairing, Android asks whether the app may show notifications. They are used for updates only. If you refuse,
+  new versions still show in the app.
+- Version 0.1.0 has no updates yet. Install a newer APK from the
+  [releases](https://github.com/fire-tools-inc/fire-tools-mobile/releases/latest) over it once.
+
+A build you made yourself does not update itself, because Android refuses an update signed with another key. On iOS
+there are no updates from the app.
+
 ## Privacy mode and formats
 
 The app uses the desktop's settings: currency, decimal separator, decimal places, privacy mode (amounts
@@ -121,6 +144,8 @@ hidden) and your category names. Change them on the desktop.
 | "This pairing code is not valid or has expired" | Create a new code. Codes expire after ten minutes and work once. |
 | "Plain HTTP only works with a private network address" | Use the Tailscale `https://` address, or the computer's private IP. |
 | Pairing by HTTPS fails with a certificate error | The app trusts publicly trusted certificates only. Tailscale Serve provides one; a self-signed certificate does not work. |
+| "The download did not pass its checks and was deleted" | The file was damaged or is not a genuine newer version. Tap **Check now** to try again. If it stays, report it as described in [SECURITY.md](../SECURITY.md). |
+| "Android did not install the update" | The message ends with Android's reason, often missing space. The download stays and you can tap **Install** again. |
 | Totals differ slightly from the desktop | Amounts in another currency use the fallback rates saved in the desktop settings, not live rates. Entries without a rate are left out and counted in a note. |
 | "This device was removed" | The desktop that answered does not know this phone. If you removed it, pair again. If not, check that the right Fire Tools is running and tap **Try again**; the pairing is kept until you pair again or erase. |
 | "Changes were not sent: the desktop's data changed in the meantime" | The desktop's cashflow changed while your changes waited. Tap **Review** and send or discard them. It can also appear after a bad connection cut a sync halfway; sending is safe then too. |

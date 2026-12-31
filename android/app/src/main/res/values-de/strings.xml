@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_channel">App-Updates</string>
+    <string name="update_ready_title">Fire Tools %1$s ist bereit</string>
+    <string name="update_ready_text">Zum Installieren tippen.</string>
+    <string name="update_allow_installs">Erlaube Fire Tools, Apps zu installieren, und kehre dann zurück.</string>
+</resources>

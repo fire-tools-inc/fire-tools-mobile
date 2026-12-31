@@ -1,14 +1,12 @@
-import '../pairing/desktop_address.dart';
-
+import 'package:flutter/services.dart' show appBuildName;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../pairing/desktop_address.dart';
 import '../state/app_controller.dart';
-
-/// Version shown in Settings; keep in step with `pubspec.yaml`.
-const appVersion = '0.1.0';
+import 'app_update.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -103,11 +101,12 @@ class SettingsPage extends ConsumerWidget {
           title: Text(l10n.settingsUnpair),
           onTap: () => _unpair(context, ref, app.sync.pendingCount),
         ),
+        const UpdateSettings(),
         const Divider(),
         ListTile(
           leading: const Icon(Icons.info_outline),
           title: Text(l10n.settingsVersion),
-          subtitle: const Text(appVersion),
+          subtitle: const Text(appBuildName ?? '-'),
         ),
       ],
     );
