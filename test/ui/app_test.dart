@@ -36,16 +36,23 @@ void main() {
       expect(harness.desktop.tokens, contains(saved.token));
     });
 
-    testWidgets('scanning the desktop QR code pairs without typing', (tester) async {
-      final harness = AppHarness();
-      await harness.pump(tester, scanner: (_) async => 'http://192.168.1.20:47821/app/?pair=ABCD2345');
+    for (final origin in [
+      'http://192.168.1.20:47821',
+      'http://100.100.1.2:47821',
+      'https://mac.example.ts.net',
+      'https://mac.example.ts.net:8443',
+    ]) {
+      testWidgets('scanning the QR code of $origin pairs without typing', (tester) async {
+        final harness = AppHarness();
+        await harness.pump(tester, scanner: (_) async => '$origin/app/?pair=ABCD2345');
 
-      await tester.tap(find.text('Scan QR code'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Scan QR code'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Mock Household'), findsOneWidget);
-      expect((await harness.pairingStore.load())!.desktop.display, 'http://192.168.1.20:47821');
-    });
+        expect(find.text('Mock Household'), findsOneWidget);
+        expect((await harness.pairingStore.load())!.desktop.display, origin);
+      });
+    }
 
     testWidgets('a QR code that is not a pairing link is refused', (tester) async {
       final harness = AppHarness();

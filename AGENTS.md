@@ -15,6 +15,8 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze
 flutter test
 flutter build apk --debug   # needs JDK 17; Gradle 9.5 fails on JDK 27
+android/gradlew -p android :app:testDebugUnitTest   # after a build, which creates gradlew
+scripts/release-version.test.sh
 scripts/build-unsigned-ipa.sh   # macOS with Xcode selected in xcode-select
 ```
 
@@ -42,9 +44,18 @@ contract test against the real desktop server and for regenerating screenshots.
   `DomainCache.baseRevision`. Do not send past that check or reset the base without the user's choice
   (`SyncEngine.resolveHeld`).
 
+- The app's own updates are in Kotlin (`android/app/src/main/kotlin/.../update`): `ReleaseFeed` and `Updater` have
+  no Android calls beyond logging and are unit tested, `AppUpdates` talks to Android. Never weaken a check there
+  (size, SHA-256, package, version code, signer).
+- `versionCodeOf` in `ReleaseFeed.kt` and `scripts/release-version.sh` must agree. Do not rename
+  `.github/workflows/release.yml`: its run numbers are the versions, and a new file starts again at 1.
+
 ## Rules
 
 - Mock data only in tests and screenshots. No real people, accounts, hostnames or tailnet names.
-- No user-facing text outside the ARB files and the iOS `InfoPlist.strings`.
+- No user-facing text outside the ARB files, the iOS `InfoPlist.strings` and Android's `res/values*/strings.xml`
+  (update notifications, which can show while the app is closed). All of them in all five languages.
 - Keep `README.md` and `docs/` in step with behavior.
-- Do not add analytics, crash reporting or any third-party network call.
+- Do not add analytics, crash reporting or any third-party network call. The single exception is the Android
+  update check, which reads the GitHub releases of this repository and nothing else, sends nothing about the user,
+  and is turned off with **Settings > Automatic updates**. Do not add a second one.

@@ -14,7 +14,7 @@ personal finance app. It pairs with the desktop app over your Wi-Fi or your Tail
 of your data on the phone, and syncs through the desktop. There is no cloud account and no server of ours:
 the desktop database stays the source of truth.
 
-> **Status: early (0.1.0).** The app is built and tested against the desktop's device API. APKs are on
+> **Status: early (0.1).** The app is built and tested against the desktop's device API. APKs are on
 > [GitHub Releases](https://github.com/fire-tools-inc/fire-tools-mobile/releases); there is no store release
 > yet and it has not been tried on a wide range of phones. It needs a desktop build with
 > **Settings > Mobile devices**, which is added by [fire-tools-inc/app#388](https://github.com/fire-tools-inc/app/pull/388).
@@ -29,6 +29,7 @@ the desktop database stays the source of truth.
 - [Why](#why)
 - [How it works](#how-it-works)
 - [Features](#features)
+- [Updates](#updates)
 - [Connection options](#connection-options)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
@@ -39,7 +40,8 @@ the desktop database stays the source of truth.
 
 To just use the app, download the APK from the
 [latest release](https://github.com/fire-tools-inc/fire-tools-mobile/releases/latest) and open it on your
-phone (Android 7.0 or newer). To build it yourself, you need Flutter 3.50 or newer, JDK 17 and the Android SDK (see [docs/development.md](docs/development.md)). For an iPhone or iPad, see [iOS (alpha)](#ios-alpha).
+phone (Android 7.0 or newer). From then on the app [updates itself](#updates); version 0.1.0 cannot yet, so install a
+newer APK over it once. To build it yourself, you need Flutter 3.50 or newer, JDK 17 and the Android SDK (see [docs/development.md](docs/development.md)). For an iPhone or iPad, see [iOS (alpha)](#ios-alpha).
 
 ```bash
 flutter pub get
@@ -141,11 +143,22 @@ Details: [docs/architecture.md](docs/architecture.md).
 | **Net worth** | Assets, cash, pensions, debts and unpaid taxes by month, computed as on the desktop. |
 | **Allocation** | Portfolio total, split by asset class, holdings. |
 | **Offline** | Reads the saved copy. Queues edits, marks them as waiting and sends them in order later. Asks first when the desktop's data changed while they waited. |
-| **Privacy** | Follows the desktop's privacy mode and number format. No analytics, no third-party services. |
+| **Privacy** | Follows the desktop's privacy mode and number format. No analytics, no third-party services. On Android the app asks GitHub for its own new versions, which you can turn off. |
 | **Languages** | English, Italian, French, German, Spanish. |
 
 Not there yet: editing anything other than expenses, charts, the FIRE calculator view, a signed iOS release. See
 [docs/architecture.md](docs/architecture.md#limits-of-this-version).
+
+## Updates
+
+On Android the app looks for a new version in the
+[releases of this repository](https://github.com/fire-tools-inc/fire-tools-mobile/releases) when you open it and
+about twice a day. It downloads a new version on networks without a data limit, checks that it is complete and
+signed with the same key, and offers it in the app and with a notification. Android asks you before it installs.
+
+This is the only connection the app makes to anything but your own computers. It sends no data about you or your
+finances; GitHub sees your IP address, as with any download. Turn it off with **Settings > Automatic updates**.
+**Check now** then still works when you want it. iOS has none of this.
 
 ## Connection options
 

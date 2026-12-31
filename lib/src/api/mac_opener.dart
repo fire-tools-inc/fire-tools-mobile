@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 import '../log.dart';
+import '../pairing/desktop_address.dart';
 import '../pairing/pairing.dart';
 
 /// The app did not open. [reason] comes from the Mac, or is null when it gave none.
@@ -11,6 +15,20 @@ class MacOpenException implements Exception {
 
   @override
   String toString() => 'MacOpenException(${reason ?? 'no reason'})';
+}
+
+/// The DNS name of an address, or null.
+typedef ReverseName = Future<String?> Function(InternetAddress address);
+
+/// Asks the DNS of this device. With Tailscale connected, MagicDNS knows the names of the tailnet.
+Future<String?> reverseDnsName(InternetAddress address) async {
+  try {
+    return (await address.reverse().timeout(const Duration(seconds: 4))).host;
+  } on SocketException {
+    return null;
+  } on TimeoutException {
+    return null;
+  }
 }
 
 /// Opens Fire Tools on the paired Mac through Open on Mac, a helper that keeps
@@ -37,13 +55,29 @@ class MacOpener {
   final Dio _dio;
   final Duration pollInterval;
 
-  /// Where the helper of the paired computer would be, or null when no address of it is a Tailscale name.
-  static Uri? helperFor(Pairing pairing) {
+  static final _tailscaleName = RegExp(r'^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+ts\.net$');
+
+  /// Where the helper of the paired computer would be: next to the Tailscale name the desktop reported, or else
+  /// the name [reverseName] finds for its Tailscale IP. Null when there is none.
+  static Future<Uri?> helperFor(Pairing pairing, ReverseName reverseName) async {
     for (final address in pairing.candidates) {
-      final host = address.origin.host.toLowerCase();
-      if (address.isEncrypted && host.endsWith('.ts.net')) return Uri(scheme: 'https', host: host, port: _port);
+      final helper = address.isEncrypted ? _helperAt(address.origin.host) : null;
+      if (helper != null) return helper;
     }
+    for (final address in pairing.candidates) {
+      if (address.connection != ConnectionKind.tailscale) continue;
+      final ip = InternetAddress.tryParse(address.origin.host);
+      final name = ip == null ? null : await reverseName(ip);
+      final helper = name == null ? null : _helperAt(name);
+      if (helper != null) return helper;
+    }
+    log.info('open-on-mac', 'The computer has no known Tailscale name.');
     return null;
+  }
+
+  static Uri? _helperAt(String name) {
+    final host = name.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
+    return _tailscaleName.hasMatch(host) ? Uri(scheme: 'https', host: host, port: _port) : null;
   }
 
   /// False when the computer has no helper, or its helper may not open Fire Tools for this device.

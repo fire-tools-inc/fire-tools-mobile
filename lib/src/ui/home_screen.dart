@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../api/mac_opener.dart';
 import '../model/views.dart';
 import '../state/app_controller.dart';
 import '../sync/sync_domain.dart';
 import '../sync/sync_engine.dart';
 import 'allocation_page.dart';
+import 'app_update.dart';
+import 'banner_row.dart';
 import 'cashflow_page.dart';
 import 'net_worth_page.dart';
 import 'open_on_mac.dart';
@@ -59,6 +60,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       body: Column(
         children: [
+          const UpdateBanner(),
           const StatusBanner(),
           Expanded(
             child: IndexedStack(index: _index, children: pages),
@@ -91,7 +93,6 @@ class StatusBanner extends ConsumerWidget {
     final sync = ref.watch(appControllerProvider.select((app) => app.sync));
     final controller = ref.read(appControllerProvider.notifier);
     final pairing = ref.watch(appControllerProvider.select((app) => app.pairing));
-    final helper = pairing == null ? null : MacOpener.helperFor(pairing);
     final rows = <Widget>[];
 
     final issue = sync.issue;
@@ -100,7 +101,7 @@ class StatusBanner extends ConsumerWidget {
           ? l10n.statusSyncFailed(issue.message)
           : l10n.statusChangeRefused(issue.message);
       rows.add(
-        _BannerRow(
+        BannerRow(
           icon: Icons.error_outline,
           color: scheme.errorContainer,
           onColor: scheme.onErrorContainer,
@@ -112,7 +113,7 @@ class StatusBanner extends ConsumerWidget {
     }
     if (sync.phase == SyncPhase.offline) {
       rows.add(
-        _BannerRow(
+        BannerRow(
           icon: Icons.cloud_off,
           color: scheme.surfaceContainerHighest,
           onColor: scheme.onSurface,
@@ -121,11 +122,11 @@ class StatusBanner extends ConsumerWidget {
           onAction: controller.syncNow,
         ),
       );
-      if (helper != null) rows.add(OpenOnMacBar(key: ValueKey(helper), helper: helper));
+      if (pairing != null) rows.add(OpenOnMacBar(key: ValueKey(pairing.candidates.join(' ')), pairing: pairing));
     }
     if (sync.heldCount > 0) {
       rows.add(
-        _BannerRow(
+        BannerRow(
           icon: Icons.sync_problem,
           color: scheme.tertiaryContainer,
           onColor: scheme.onTertiaryContainer,
@@ -138,7 +139,7 @@ class StatusBanner extends ConsumerWidget {
     final waiting = sync.pendingCount - sync.heldCount;
     if (waiting > 0) {
       rows.add(
-        _BannerRow(
+        BannerRow(
           icon: Icons.schedule_send,
           color: scheme.secondaryContainer,
           onColor: scheme.onSecondaryContainer,
@@ -174,54 +175,6 @@ class StatusBanner extends ConsumerWidget {
       ),
     );
     if (send != null) await controller.resolveHeld(send: send);
-  }
-}
-
-class _BannerRow extends StatelessWidget {
-  const _BannerRow({
-    required this.icon,
-    required this.color,
-    required this.onColor,
-    required this.text,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final IconData icon;
-  final Color color;
-  final Color onColor;
-  final String text;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      child: Material(
-        color: color,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: onColor),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(text, style: TextStyle(color: onColor)),
-                ),
-              ),
-              if (actionLabel != null)
-                TextButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!, style: TextStyle(color: onColor)),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

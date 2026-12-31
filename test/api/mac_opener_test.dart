@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show InternetAddress;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -51,11 +52,39 @@ void main() {
   final helper = Uri.parse('https://mac.example.ts.net:8445');
   MacOpener opener(_Helper answers) => MacOpener(helper, adapter: answers, pollInterval: Duration.zero);
 
-  test('looks next to a Tailscale name of the paired desktop only', () {
-    expect(MacOpener.helperFor(_pairing('https://mac.example.ts.net:10000')), helper);
-    expect(MacOpener.helperFor(_pairing('http://192.168.1.20:47821', ['https://mac.example.ts.net:10000'])), helper);
-    expect(MacOpener.helperFor(_pairing('http://100.100.1.2:47821')), isNull);
-    expect(MacOpener.helperFor(_pairing('https://mac.example.com')), isNull);
+  test('uses the Tailscale name the desktop reported without asking DNS', () async {
+    Future<String?> never(InternetAddress _) => fail('DNS was asked');
+    for (final pairing in [
+      _pairing('https://mac.example.ts.net:10000'),
+      _pairing('http://192.168.1.20:47821', ['https://mac.example.ts.net:10000']),
+      _pairing('http://100.100.1.2:47821', ['https://mac.example.ts.net:10000']),
+    ]) {
+      expect(await MacOpener.helperFor(pairing, never), helper);
+    }
+    expect(await MacOpener.helperFor(_pairing('https://mac.example.com'), never), isNull);
+    expect(await MacOpener.helperFor(_pairing('http://192.168.1.20:47821'), never), isNull);
+  });
+
+  test('finds the name of a Tailscale IP, and accepts Tailscale names only', () async {
+    final asked = <String>[];
+    Future<Uri?> find(String? name) =>
+        MacOpener.helperFor(_pairing('http://192.168.1.20:47821', ['http://100.100.1.2:47821']), (address) async {
+          asked.add(address.address);
+          return name;
+        });
+    expect(await find('Mac.example.ts.net.'), helper);
+    expect(asked, ['100.100.1.2']);
+    for (final name in [
+      null,
+      '',
+      '100.100.1.2',
+      'mac.example.com',
+      'ts.net',
+      'mac.example.ts.net.evil.test',
+      'a/b.ts.net',
+    ]) {
+      expect(await find(name), isNull, reason: '$name');
+    }
   });
 
   test('is available when the helper may open the app, and never sees the token', () async {

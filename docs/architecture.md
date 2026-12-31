@@ -13,7 +13,9 @@ lib/
     sync/                   domains, changesets, local copy, sync engine
     model/                  read models computed from the synced documents
     state/                  app controller (Riverpod)
+    update/                 the app's own updates, as reported by the Kotlin side
     ui/                     screens
+android/app/src/main/kotlin/.../update/   finds, checks and installs updates (Android only)
   l10n/                     translations (ARB); Dart code is generated
 ```
 
@@ -160,10 +162,41 @@ banner does not flicker on every retry.
   the tailnet), and plain HTTP on the local network (not encrypted, with a warning before pairing).
   On iOS, App Transport Security does not cover Dart's sockets, so there is no exception to declare and
   `DesktopAddress.parse` is the only guard.
-- **Permissions**: on Android `INTERNET`, and `CAMERA` for the QR scan only (optional). On iOS the camera, for
+- **Other connections**: only the update check on Android, described under [Updates of the app](#updates-of-the-app).
+- **Permissions**: on Android `INTERNET`, and `CAMERA` for the QR scan only (optional). For updates,
+  `ACCESS_NETWORK_STATE` (is this network metered), `POST_NOTIFICATIONS` (asked once, after pairing) and
+  `REQUEST_INSTALL_PACKAGES`; WorkManager adds `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE`. On iOS the camera, for
   the same scan, and Local Network, which iOS asks for at the first connection over Wi-Fi. iOS fails that
   connection while it asks, so the pairing screen says to allow it and try again.
 - **Logs**: section, event and error code. No tokens, pairing codes, amounts or descriptions.
+
+## Open on Mac
+
+When the desktop does not answer, the app looks for the [Open on Mac](https://github.com/synctune-io/open-on-mac)
+helper on port 8445 of the computer's Tailscale name. The name is the first `https://...ts.net` address the desktop
+reported. When the desktop reported only a Tailscale IP, the phone asks its DNS for the name of that IP, which works
+with MagicDNS, and accepts the answer only if it ends in `.ts.net`. Without a name there is no button. The helper
+never gets the device token.
+
+## Updates of the app
+
+Android only, in Kotlin behind the method channel `dev.mbconsulting.firetools/updates`, because the background check
+runs without the Flutter engine.
+
+1. `AppUpdates.start` checks once per start of the app. `UpdateWorker` (WorkManager) checks every 12 hours on an
+   unmetered network when the battery is not low. Both only with **Automatic updates** on.
+2. `ReleaseFeed` reads `releases/latest` of this repository without a login, over HTTPS only. File names and
+   addresses are built from the parsed version, never taken from the answer.
+3. A higher version is downloaded to the app's cache on an unmetered network, or on any network when the user asked.
+   The size must match, and the SHA-256 must match `SHA256SUMS` and GitHub's digest of the asset, whichever exist.
+4. The APK must have this app's package name, a higher version code and the signing certificate of the installed app,
+   or a key that proves it replaces it. Android checks the signature again at install. A file that fails is deleted.
+5. The update is offered in a banner and, when the app is not on screen, once per version in a notification on the
+   "App updates" channel. `PackageInstaller` installs it after Android's own question.
+
+An update that is ready stays ready when a later check fails. Debug builds and builds signed with another key than
+`scripts/release-certificate.sha256` never check. There are no other notifications: nothing else runs in the
+background.
 
 ## Read models
 
@@ -186,6 +219,6 @@ banner does not flicker on every retry.
 - No charts.
 - Amounts are not converted with live rates.
 - Category names of built-in categories are in English, as stored by the desktop.
-- Release builds are signed with the debug key. A release key and a store listing are maintainer decisions.
+- No store listing.
 - Not yet run on a physical device as part of the project's checks. Tests cover the logic, the screens with
   an in-memory desktop, and the client against the real desktop server.

@@ -8,6 +8,8 @@ plugins {
 val signingFolder = providers.environmentVariable("SIGNING_DIR")
     .orElse(providers.environmentVariable("HOME").map { "$it/.signing" })
     .map { File(it, "fire-tools-mobile") }.orNull
+// The certificate of the published releases. The app updates itself only when it is signed with it.
+val releaseCertificate = rootProject.file("../scripts/release-certificate.sha256").readText().trim()
 val releaseKeystore = signingFolder?.resolve("release.jks")?.takeIf { it.exists() }
 
 android {
@@ -32,6 +34,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("String", "RELEASE_CERTIFICATE", "\"$releaseCertificate\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     signingConfigs {
@@ -62,4 +73,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("androidx.core:core:1.18.0")
+    implementation("androidx.work:work-runtime:2.12.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20261213")
 }

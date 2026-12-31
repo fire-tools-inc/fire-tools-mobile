@@ -1,6 +1,7 @@
 import 'package:fire_tools_mobile/src/api/mac_opener.dart';
 import 'package:fire_tools_mobile/src/pairing/desktop_address.dart';
 import 'package:fire_tools_mobile/src/pairing/pairing.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart';
@@ -11,8 +12,11 @@ void main() {
     WidgetTester tester,
     FakeMacOpener opener, {
     String at = 'https://mac.example.ts.net',
+    String? reverseName,
   }) async {
-    final harness = AppHarness()..macOpener = opener;
+    final harness = AppHarness()
+      ..macOpener = opener
+      ..reverseName = reverseName;
     final pairing = harness.desktop.issuePairing(access: DeviceAccess.full);
     await harness.pairingStore.save(pairing.copyWith(desktop: DesktopAddress.parse(at)));
     await harness.pump(tester);
@@ -47,5 +51,13 @@ void main() {
   testWidgets('offers nothing without the helper or a Tailscale name', (tester) async {
     await offline(tester, FakeMacOpener(present: false));
     expect(find.text('Open on Mac'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await offline(tester, FakeMacOpener(), at: 'http://100.100.1.2:47821');
+    expect(find.text('Open on Mac'), findsNothing);
+  });
+
+  testWidgets('is offered for a Tailscale IP whose name the phone finds', (tester) async {
+    await offline(tester, FakeMacOpener(), at: 'http://100.100.1.2:47821', reverseName: 'mac.example.ts.net');
+    expect(find.text('Open on Mac'), findsOneWidget);
   });
 }

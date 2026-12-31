@@ -3,14 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../api/mac_opener.dart';
+import '../pairing/pairing.dart';
 import '../state/app_controller.dart';
 import '../sync/sync_engine.dart';
 
 /// Opens Fire Tools on the Mac that does not answer. Shows nothing when that computer has no helper.
 class OpenOnMacBar extends ConsumerStatefulWidget {
-  const OpenOnMacBar({super.key, required this.helper});
+  const OpenOnMacBar({super.key, required this.pairing});
 
-  final Uri helper;
+  final Pairing pairing;
 
   @override
   ConsumerState<OpenOnMacBar> createState() => _OpenOnMacBarState();
@@ -19,7 +20,10 @@ class OpenOnMacBar extends ConsumerStatefulWidget {
 class _OpenOnMacBarState extends ConsumerState<OpenOnMacBar> {
   static const _reconnects = 10;
 
-  late final MacOpener _opener = ref.read(dependenciesProvider).macOpener(widget.helper);
+  // Tailscale may have been connected while the app was in the background.
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(onResume: _look);
+  MacOpener? _opener;
+  bool _looking = false;
   bool _available = false;
   bool _opening = false;
   String? _problem;
@@ -27,21 +31,37 @@ class _OpenOnMacBarState extends ConsumerState<OpenOnMacBar> {
   @override
   void initState() {
     super.initState();
+    _lifecycle;
     _look();
   }
 
   @override
   void dispose() {
-    _opener.close();
+    _lifecycle.dispose();
+    _opener?.close();
     super.dispose();
   }
 
   Future<void> _look() async {
-    final available = await _opener.available();
-    if (mounted) setState(() => _available = available);
+    if (_available || _looking) return;
+    _looking = true;
+    try {
+      final deps = ref.read(dependenciesProvider);
+      if (_opener == null) {
+        final helper = await MacOpener.helperFor(widget.pairing, deps.reverseName);
+        if (helper == null || !mounted) return;
+        _opener = deps.macOpener(helper);
+      }
+      final available = await _opener!.available();
+      if (mounted) setState(() => _available = available);
+    } finally {
+      _looking = false;
+    }
   }
 
   Future<void> _open() async {
+    final opener = _opener;
+    if (opener == null) return;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _opening = true;
@@ -49,7 +69,7 @@ class _OpenOnMacBarState extends ConsumerState<OpenOnMacBar> {
     });
     String? problem;
     try {
-      await _opener.open();
+      await opener.open();
       problem = l10n.openOnMacNoAnswer;
       for (var attempt = 0; attempt < _reconnects && mounted; attempt++) {
         await ref.read(appControllerProvider.notifier).syncNow();

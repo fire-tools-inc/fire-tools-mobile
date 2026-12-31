@@ -45,7 +45,17 @@ flutter build apk --debug
 scripts/build-unsigned-ipa.sh
 ```
 
-The last one needs a Mac. CI runs exactly these on every pull request that changes more than Markdown.
+The last one needs a Mac. The Kotlin code of the updates has its own tests; `gradlew` exists after the first build:
+
+```bash
+android/gradlew -p android :app:testDebugUnitTest
+```
+
+```bash
+scripts/release-version.test.sh
+```
+
+CI runs all of these on every pull request that changes more than Markdown, and a release build as well.
 
 ## iOS
 
@@ -84,6 +94,8 @@ To run on your own device, pick your team in Xcode under **Runner > Signing & Ca
 | `test/api` | Requests and error mapping of the HTTP client, with a fake transport. |
 | `test/sync` | Changesets, the local copy, the sync engine against an in-memory desktop. |
 | `test/model` | Net worth, cashflow, allocation, depreciation, categories. |
+| `test/update` | What the Dart side reads from the Kotlin side of the updates. |
+| `android/app/src/test` | Finding, downloading and checking updates, against an in-memory GitHub. |
 | `test/ui` | The whole app with an in-memory desktop: pairing, screens, edits, offline, held edits, conflict, revoked, languages. |
 | `test/contract` | The client and the engine against the real desktop server. Skipped unless a desktop is running. |
 | `test/screenshots` | Renders the README screenshots. Skipped unless asked for. |
@@ -128,37 +140,59 @@ then run `flutter pub get` or `flutter gen-l10n`. No user-facing text is hard-co
 
 ## Release builds
 
-`flutter build apk --release` signs with the project's release key when it is in
-`~/.signing/fire-tools-mobile` (`release.jks` and `release.password`), as on a maintainer's computer. Back up
-that folder outside this computer. `SIGNING_DIR` names another folder than `~/.signing`. Without the key,
-release builds are signed with the debug key. Android only installs an update signed with the same key, so
-never publish a debug-signed APK.
+Every push to `main` that changes more than Markdown publishes a signed APK as a GitHub release
+(`.github/workflows/release.yml`), after CI passed. Installed apps then offer it as an
+[update](architecture.md#updates-of-the-app).
+
+- **Version**: major and minor from `version` in `pubspec.yaml`, and the number of the workflow run as the last
+  number. The version code is the run number plus one. `scripts/release-version.sh` refuses a version that is not
+  higher than every released one, so start a new run instead of repeating an old one. To go to 0.2, change
+  `pubspec.yaml`; the last number keeps counting.
+- **Files**: `fire-tools-mobile-vX.Y.Z.apk` and `SHA256SUMS`. The app depends on both names.
+- **Certificate**: the APK must be signed with the certificate whose SHA-256 is in
+  `scripts/release-certificate.sha256`, or nothing is published.
+
+### Signing key in CI
+
+The workflow needs two repository secrets and stops with a message when one is missing. A maintainer with the key in
+`~/.signing/fire-tools-mobile` sets them once. The files are piped, so no value shows on screen:
+
+```bash
+base64 < ~/.signing/fire-tools-mobile/release.jks | gh secret set ANDROID_KEYSTORE_BASE64 --repo fire-tools-inc/fire-tools-mobile
+```
+
+```bash
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo fire-tools-inc/fire-tools-mobile < ~/.signing/fire-tools-mobile/release.password
+```
+
+If the first release ran before that, start it again:
+
+```bash
+gh workflow run release.yml --repo fire-tools-inc/fire-tools-mobile --ref main
+```
+
+The key is on the runner only while the APK is built.
+
+### Signing on your computer
+
+`flutter build apk --release` signs with the release key when it is in `~/.signing/fire-tools-mobile`
+(`release.jks` and `release.password`), as on a maintainer's computer. Back up that folder outside this computer.
+`SIGNING_DIR` names another folder than `~/.signing`. Without the key, release builds are signed with the debug key.
+Android only installs an update signed with the same key, so never publish a debug-signed APK.
 
 To sign a fork or your own builds, create your own key in the same place with
-`scripts/create-signing-key.sh`. It never replaces a key that is already there.
+`scripts/create-signing-key.sh`. It never replaces a key that is already there. A fork that publishes releases also
+puts its certificate in `scripts/release-certificate.sha256` and its name in `REPOSITORY` in `ReleaseFeed.kt`.
 
-Raise `version` (name and build number) in `pubspec.yaml`, then from a clean checkout of the commit to
-release, with `BUILD_TOOLS` pointing at an Android SDK build-tools folder:
-
-```bash
-flutter build apk --release
-```
-
-```bash
-cp build/app/outputs/flutter-apk/app-release.apk fire-tools-mobile-vX.Y.Z.apk
-```
+To see the certificate of an APK, with `BUILD_TOOLS` pointing at an Android SDK build-tools folder:
 
 ```bash
 "$BUILD_TOOLS/apksigner" verify --print-certs fire-tools-mobile-vX.Y.Z.apk
 ```
 
-For a release of this repository, the certificate SHA-256 must be
-`cf564b4341643165fb0a2572d8bfbd88780ed6441e444547da4d36c91229587c`. Attach the APK and its SHA-256 file to a
-GitHub release tagged `vX.Y.Z`.
-
 ### iOS
 
-On a Mac, from the same commit:
+The `.ipa` is not part of the workflow. On a Mac, from the commit of the release:
 
 ```bash
 scripts/build-unsigned-ipa.sh
