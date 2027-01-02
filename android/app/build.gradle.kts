@@ -14,7 +14,8 @@ val releaseKeystore = signingFolder?.resolve("release.jks")?.takeIf { it.exists(
 
 android {
     namespace = "dev.mbconsulting.firetools"
-    compileSdk = flutter.compileSdkVersion
+    // androidx.core 1.20 needs API 37, which is newer than Flutter's default.
+    compileSdk = maxOf(37, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
